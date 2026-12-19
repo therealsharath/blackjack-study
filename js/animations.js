@@ -67,6 +67,7 @@ function setAnimationLocks(on) {
     'applyRules',
     'applyMinimum',
     'newSession',
+    'resetAll',
     'shuffleNow',
     'import',
     'export',

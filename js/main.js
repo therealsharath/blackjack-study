@@ -177,6 +177,24 @@ $('newSession').onclick = () => {
   beginShuffleAnimation('session');
 };
 
+$('resetAll').onclick = () => {
+  if (dealAnimation || shuffleAnimation) return;
+  if (!confirm('Reset all statistics and saved progress? This clears your bankroll, current game, history, missed-hand archive, and settings. Export a backup first if you want to keep them.')) return;
+  s = initial();
+  selectedMissed = null;
+  missedPage = 0;
+  $('missedFilter').value = 'all';
+  closeReview();
+  setPerformanceVisibility(false);
+  fillSettings();
+  save();
+  render();
+  $('settingsNotice').textContent = storageOK
+    ? 'All statistics and saved progress reset.'
+    : 'Progress reset for this visit. Browser storage could not be updated.';
+  beginShuffleAnimation('session');
+};
+
 // Backup export and import
 $('export').onclick = () => {
   const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }),

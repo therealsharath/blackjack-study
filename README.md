@@ -68,6 +68,8 @@ The JavaScript files are classic browser scripts loaded in dependency order at t
 
 Progress is stored in the browser using localStorage. Use the Export and Import controls to back up progress or transfer it between browsers. Browser storage may be scoped differently when renaming a local HTML file, opening it from a different location, or switching to a hosted URL. Export a backup before switching if you want to transfer your saved progress.
 
+Use **Reset all statistics** in Session settings to clear all saved simulator progress, including the missed-hand archive, and restore default settings.
+
 ## Self-hosting
 
 Serve `index.html`, `styles.css`, and the `js/` directory from a static web server such as Nginx, Apache, or Caddy. The simulator opens at the root URL by default. For public deployments, configure HTTPS.

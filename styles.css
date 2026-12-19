@@ -360,6 +360,15 @@ a {
   border-color: var(--line);
   color: var(--muted);
 }
+.btn.danger {
+  background: transparent;
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.btn.danger:hover:not(:disabled) {
+  background: #382923;
+  border-color: var(--bad);
+}
 .btn.small {
   font-size: 12px;
   padding: 8px 10px;
