@@ -1,0 +1,4147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Blackjack Lab — configurable simulator</title>
+    <style>
+      /* Theme and base styles */
+      :root {
+        color-scheme: dark;
+        --bg: #101816;
+        --surface: #192522;
+        --surface2: #22332d;
+        --line: #34483e;
+        --text: #f0f5ef;
+        --muted: #a3b6ab;
+        --mint: #a7efbb;
+        --good: #98e9b0;
+        --bad: #ffb7a7;
+        --gold: #f3d49d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.38;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #b9f7ca;
+        outline-offset: 3px;
+      }
+      a {
+        color: var(--mint);
+      }
+      /* Page header */
+      .shell {
+        max-width: 1370px;
+        margin: auto;
+        padding: 25px 32px 42px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 23px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .mark {
+        font-size: 28px;
+        line-height: 1;
+        background: var(--mint);
+        color: #163a26;
+        border-radius: 12px;
+        padding: 11px;
+      }
+      .brand h1 {
+        font-size: 24px;
+        line-height: 1.15;
+        letter-spacing: -0.045em;
+        margin: 0;
+      }
+      .brand p {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 3px 0 0;
+      }
+      .save {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .dot {
+        background: var(--good);
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex: none;
+      }
+      .save.error .dot {
+        background: var(--bad);
+      }
+      /* Session metrics */
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .metric {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 15px 17px;
+        min-width: 0;
+      }
+      .metric label {
+        font-size: 12px;
+        color: var(--muted);
+        display: block;
+      }
+      .metric strong {
+        font-size: clamp(20px, 2.5vw, 29px);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.045em;
+        display: block;
+        white-space: nowrap;
+        margin: 2px 0;
+      }
+      .metric small {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .positive {
+        color: var(--good) !important;
+      }
+      .negative {
+        color: var(--bad) !important;
+      }
+      /* Table layout */
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(310px, 390px);
+        gap: 18px;
+        align-items: start;
+      }
+      .box {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        overflow: hidden;
+      }
+      .felt {
+        position: relative;
+        min-height: 435px;
+        background: radial-gradient(ellipse at top, #285a42, #153c2c 75%);
+        border: 1px solid #426e55;
+        border-radius: 14px 14px 0 0;
+        padding: 20px 22px 25px;
+        display: flex;
+        flex-direction: column;
+        text-align: center;
+      }
+      .felt:before {
+        content: '';
+        position: absolute;
+        inset: 10px;
+        border: 1px solid #b3e2bb22;
+        border-radius: 26px;
+        pointer-events: none;
+      }
+      .tabletop {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        color: #c2ddca;
+        font-size: 12px;
+        text-align: left;
+        position: relative;
+      }
+      .shoe-track {
+        width: 96px;
+        height: 5px;
+        background: #153929;
+        border-radius: 12px;
+        margin-top: 5px;
+        overflow: hidden;
+      }
+      .shoe-track div {
+        height: 100%;
+        background: #a3d5a9;
+      }
+      .table-title {
+        font-size: 11px;
+        color: #cae3cf;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin: 8px 0;
+      }
+      .dealer {
+        padding-top: 10px;
+        min-height: 154px;
+      }
+      /* Cards and hands */
+      .cards {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        align-items: center;
+        min-height: 86px;
+      }
+      .card {
+        position: relative;
+        width: 64px;
+        height: 88px;
+        background: #f8f7ed;
+        color: #202923;
+        border-radius: 8px;
+        box-shadow: 0 3px 6px #081d1580;
+        border: 1px solid #f6fff9;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        font-weight: 750;
+      }
+      .card b {
+        font-size: 29px;
+        letter-spacing: -1px;
+      }
+      .card span {
+        font-size: 21px;
+        margin-top: 6px;
+      }
+      .card.red {
+        color: #b5303d;
+      }
+      .card.back {
+        background: repeating-linear-gradient(45deg, #275e4b, #275e4b 4px, #39735c 4px, #39735c 8px);
+        border: 4px solid #e6ead9;
+        color: #f0f4df;
+        font-size: 23px;
+      }
+      .placeholder {
+        border: 1px dashed #83ad92;
+        border-radius: 9px;
+        width: 64px;
+        height: 86px;
+        color: #a8c7ae;
+        display: grid;
+        place-items: center;
+        font-size: 20px;
+      }
+      .total {
+        display: inline-block;
+        color: #e0f3df;
+        font-size: 13px;
+        margin: 8px 0 0;
+      }
+      .table-rule {
+        height: 1px;
+        background: #b3e2bb33;
+        margin: 20px auto 13px;
+        width: 84%;
+      }
+      .player-row {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+        flex: 1;
+        align-items: center;
+      }
+      .hand {
+        flex: 0 1 auto;
+        min-width: 151px;
+        max-width: 100%;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        padding: 10px 12px 8px;
+      }
+      .hand.active {
+        border-color: #d4edb0;
+        background: #122d2480;
+        box-shadow: 0 0 0 2px #b5dfa01c;
+      }
+      .hand-label {
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: #cfe6cb;
+        margin-bottom: 7px;
+      }
+      .hand-meta {
+        display: block;
+        color: #c3dec6;
+        font-size: 12px;
+        min-height: 20px;
+        margin-top: 5px;
+      }
+      .outcome {
+        font-weight: 700;
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      .felt .big-message {
+        font-weight: 650;
+        font-size: 20px;
+        margin: auto 0 3px;
+        color: #e0f1d9;
+      }
+      .felt .sub-message {
+        font-size: 13px;
+        color: #c2ddca;
+      }
+      /* Betting and action controls */
+      .controls {
+        padding: 20px;
+      }
+      .control-title {
+        font-size: 16px;
+        font-weight: 650;
+        margin-bottom: 13px;
+      }
+      .action-row {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+      }
+      .btn {
+        border: 1px solid #526a5c;
+        border-radius: 9px;
+        background: #25372e;
+        color: var(--text);
+        padding: 12px 12px;
+        font-weight: 650;
+        min-height: 47px;
+        white-space: normal;
+      }
+      .btn:hover:not(:disabled) {
+        background: #354f40;
+        border-color: #91bd9e;
+      }
+      .btn.primary {
+        background: var(--mint);
+        color: #162e20;
+        border-color: var(--mint);
+      }
+      .btn.primary:hover:not(:disabled) {
+        background: #cbfbd4;
+      }
+      .btn.ghost {
+        background: transparent;
+        border-color: var(--line);
+        color: var(--muted);
+      }
+      .btn.small {
+        font-size: 12px;
+        padding: 8px 10px;
+        min-height: 34px;
+      }
+      .btn kbd {
+        display: block;
+        font: 11px system-ui;
+        color: var(--muted);
+        font-weight: 400;
+        margin-top: 3px;
+      }
+      .btn.primary kbd {
+        color: #31533b;
+      }
+      .deal-row {
+        display: flex;
+        align-items: end;
+        gap: 11px;
+      }
+      .deal-row > button {
+        flex: 1;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .field label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      input[type='number'],
+      select {
+        padding: 11px 10px;
+        border: 1px solid #526a5c;
+        border-radius: 9px;
+        background: #101c17;
+        color: var(--text);
+        min-width: 0;
+        width: 100%;
+        font-variant-numeric: tabular-nums;
+      }
+      #bet {
+        width: 128px;
+      }
+      .control-note {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 10px;
+      }
+      /* Review panel */
+      .right {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .panel {
+        padding: 18px;
+      }
+      .panel h2 {
+        font-size: 17px;
+        line-height: 1.2;
+        margin: 0 0 12px;
+        letter-spacing: -0.02em;
+      }
+      .empty {
+        padding: 21px 0 15px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .empty b {
+        display: block;
+        font-size: 32px;
+        color: #91b29a;
+        margin-bottom: 10px;
+      }
+      .verdict {
+        padding: 13px 12px;
+        border: 1px solid #4b6a53;
+        border-radius: 11px;
+        background: #213a2c;
+        margin-bottom: 13px;
+        font-size: 13px;
+      }
+      .verdict strong {
+        font-size: 18px;
+        display: block;
+        letter-spacing: -0.02em;
+      }
+      .verdict.bad {
+        background: #392c26;
+        border-color: #765447;
+      }
+      .verdict.neutral {
+        background: #29342c;
+        border-color: var(--line);
+      }
+      .count-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin: 12px 0 14px;
+      }
+      .count-stat {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 10px 12px;
+      }
+      .count-stat small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .count-stat strong {
+        font-size: 23px;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+      }
+      .count-caption {
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: -7px;
+        margin-bottom: 15px;
+      }
+      .decision {
+        border-top: 1px solid var(--line);
+        padding: 10px 0;
+        font-size: 13px;
+      }
+      .decision:last-child {
+        padding-bottom: 0;
+      }
+      .decision .headline {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 3px;
+      }
+      .check {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        background: #214f37;
+        color: var(--good);
+        font-size: 12px;
+        font-weight: 750;
+      }
+      .check.err {
+        background: #57352e;
+        color: var(--bad);
+      }
+      .decision p {
+        margin: 3px 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .decision b {
+        color: var(--text);
+      }
+      /* Round history */
+      .sectionhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .sectionhead small {
+        color: var(--muted);
+      }
+      .summary {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0 0 14px;
+      }
+      .history {
+        margin-top: 18px;
+        padding: 16px 18px;
+      }
+      .history h2 {
+        font-size: 17px;
+        margin: 0 0 11px;
+      }
+      .history table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+      }
+      .history th {
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 500;
+      }
+      .history td,
+      .history th {
+        border-bottom: 1px solid var(--line);
+        padding: 9px 7px;
+      }
+      .history tr:last-child td {
+        border-bottom: 0;
+      }
+      .history td:last-child,
+      .history th:last-child {
+        text-align: right;
+      }
+      .history-scroll {
+        max-height: 330px;
+        overflow: auto;
+      }
+      /* Settings */
+      .rules {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.65;
+        margin: 0;
+      }
+      .settings-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .settings-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 13px;
+      }
+      .settings-actions .btn {
+        flex: 1;
+      }
+      .warning {
+        margin-top: 11px;
+        font-size: 12px;
+        color: var(--gold);
+      }
+      .hidden {
+        display: none !important;
+      }
+      .footnote {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 18px 0 0;
+      }
+      .notice {
+        color: var(--gold);
+        font-size: 12px;
+        margin-top: 10px;
+        min-height: 0;
+      }
+      .mini {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .split-line {
+        border-top: 1px solid var(--line);
+        margin: 14px 0;
+      }
+      .settings-details summary {
+        font-weight: 650;
+        cursor: pointer;
+        font-size: 15px;
+      }
+      .settings-details[open] summary {
+        margin-bottom: 14px;
+      }
+      .review-result {
+        font-size: 13px;
+        margin-bottom: 8px;
+        color: var(--muted);
+      }
+      .review-result b {
+        font-variant-numeric: tabular-nums;
+      }
+      .count-tip {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      /* Responsive layout */
+      @media (max-width: 1000px) {
+        .shell {
+          padding: 18px 20px;
+        }
+        .layout {
+          grid-template-columns: minmax(0, 1fr) 310px;
+        }
+        .metric {
+          padding: 11px;
+        }
+        .metric strong {
+          font-size: 22px;
+        }
+        .card {
+          width: 55px;
+          height: 76px;
+        }
+        .card b {
+          font-size: 25px;
+        }
+        .card span {
+          font-size: 18px;
+        }
+        .hand {
+          min-width: 125px;
+          padding: 8px;
+        }
+        .action-row {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+      @media (max-width: 760px) {
+        .shell {
+          padding: 14px 12px;
+        }
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .metrics {
+          grid-template-columns: repeat(2, 1fr);
+          gap: 7px;
+        }
+        .metric:last-child {
+          grid-column: span 2;
+        }
+        .top {
+          margin-bottom: 14px;
+        }
+        .brand h1 {
+          font-size: 20px;
+        }
+        .brand p {
+          font-size: 11px;
+        }
+        .save {
+          font-size: 10px;
+        }
+        .felt {
+          min-height: 385px;
+          padding: 15px;
+        }
+        .action-row {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .controls {
+          padding: 14px;
+        }
+        .history {
+          overflow: auto;
+        }
+        .history table {
+          min-width: 450px;
+        }
+      }
+
+      /* Performance controls */
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .metrics.performance-hidden {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .metric[hidden] {
+        display: none !important;
+      }
+      @media (max-width: 760px) {
+        .metrics.performance-hidden {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .top-actions {
+          gap: 6px;
+        }
+        .top-actions .btn {
+          font-size: 11px;
+        }
+      }
+
+      /* Review details */
+      .review-section-title {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        margin: 0 0 10px;
+      }
+      .review-divider {
+        border: 0;
+        border-top: 2px solid #526a5c;
+        margin: 17px 0 15px;
+      }
+      .review-rule-note {
+        margin-bottom: 7px;
+      }
+      .bet-label {
+        margin-top: 12px;
+      }
+      .round-timer {
+        font-variant-numeric: tabular-nums;
+        color: #e5eedf;
+        font-size: 13px;
+        font-weight: 650;
+        margin-top: 4px;
+      }
+      .timing-note {
+        margin: 9px 7px 2px;
+      }
+      .history table {
+        min-width: 770px;
+      }
+      .history-bet {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .history-bet.positive,
+      .history-bet.negative {
+        font-weight: 650;
+      }
+      .timing-row {
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+        margin: 9px 0 12px;
+      }
+      .timing-pill {
+        flex: 1;
+        min-width: 110px;
+        padding: 8px 10px;
+        background: #101c17;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .timing-pill small {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .timing-pill strong {
+        display: block;
+        font-size: 17px;
+        font-variant-numeric: tabular-nums;
+      }
+      .archive-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 10px;
+      }
+      .archive-toolbar select {
+        width: auto;
+        min-width: 165px;
+        padding: 8px 10px;
+      }
+      .missed-list {
+        max-height: 550px;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .missed-entry {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #1d2d26;
+        padding: 10px 12px;
+      }
+      .missed-entry summary {
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .missed-entry .decision:first-of-type {
+        margin-top: 9px;
+      }
+      .missed-meta {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 6px 0;
+      }
+      .missed-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 0;
+      }
+      .archive-link {
+        background: none;
+        border: 0;
+        color: var(--mint);
+        font: inherit;
+        text-decoration: underline;
+        font-size: 11px;
+        padding: 2px;
+        cursor: pointer;
+        display: block;
+      }
+      .archive-summary {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 6px 0 10px;
+      }
+      .archive-state {
+        font-size: 11px;
+        color: var(--muted);
+        margin-left: 5px;
+      }
+      .dealing-status {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        min-height: 47px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .bet-assessment {
+        margin-top: 14px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 11px;
+        background: #101c17;
+      }
+      .bet-assessment > strong {
+        display: block;
+        font-size: 15px;
+        margin: 4px 0 6px;
+      }
+      .bet-compare {
+        display: flex;
+        gap: 14px;
+        margin: 6px 0 8px;
+      }
+      .bet-compare > div {
+        flex: 1;
+      }
+      .bet-compare small {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .bet-compare b {
+        font-size: 18px;
+        font-variant-numeric: tabular-nums;
+      }
+      .edge-box {
+        margin: 12px 0 4px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 11px;
+        background: #101c17;
+      }
+      .edge-box h4 {
+        font-size: 13px;
+        margin: 0 0 7px;
+        font-weight: 650;
+      }
+      .edge-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+        gap: 8px;
+      }
+      .edge-stat {
+        padding: 8px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        min-width: 0;
+      }
+      .edge-stat small {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .edge-stat strong {
+        display: block;
+        font-size: 17px;
+        font-variant-numeric: tabular-nums;
+        margin-top: 2px;
+      }
+      .edge-note {
+        font-size: 11px;
+        line-height: 1.5;
+        color: var(--muted);
+        margin: 8px 0 0;
+      }
+      .edge-rule-value {
+        font-size: 20px;
+        display: block;
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Rule preview */
+      .rule-draft-status {
+        margin: 10px 0 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--gold);
+        border-radius: 8px;
+        background: #302a1b;
+        color: var(--gold);
+        font-size: 12px;
+      }
+      .rule-draft-status strong,
+      .rule-draft-status span {
+        display: block;
+      }
+      .rule-draft-status span {
+        margin-top: 3px;
+        color: var(--text);
+      }
+      .rule-draft-status[hidden],
+      #appliedEdgeNote[hidden] {
+        display: none !important;
+      }
+      #ruleSettings > .edge-box {
+        margin: 8px 0 14px;
+      }
+
+      /* Counting preferences */
+      .counting-option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .counting-option input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--mint);
+        flex: none;
+        margin: 0;
+      }
+      .counting-description {
+        margin: 8px 0 0;
+      }
+      .history table.no-count-columns {
+        min-width: 520px;
+      }
+
+      /* Shuffle animation */
+      .shuffle-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        border-radius: 14px 14px 0 0;
+        background: radial-gradient(ellipse at 50% 35%, #285d45, #133729 85%);
+        padding: 24px;
+        color: #edf7ef;
+      }
+      .shuffle-overlay[hidden] {
+        display: none !important;
+      }
+      .shuffle-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+      }
+      .shuffle-packets {
+        position: relative;
+        width: 244px;
+        height: 138px;
+        max-width: 100%;
+        margin: 0 auto 6px;
+      }
+      .shuffle-packet,
+      .shuffle-riffle {
+        position: absolute;
+        width: 69px;
+        height: 95px;
+        top: 20px;
+        border: 2px solid #e5eddf;
+        border-radius: 8px;
+        background: repeating-linear-gradient(45deg, #224d3b 0 5px, #285844 5px 10px);
+        box-shadow:
+          0 2px 0 #9cb8a6,
+          0 4px 0 #2a523f,
+          0 6px 0 #c1d5c5,
+          0 8px 0 #284f3d,
+          0 13px 20px #031b14aa;
+        color: #d3eadd;
+        display: grid;
+        place-items: center;
+        font-size: 27px;
+        will-change: transform;
+      }
+      .shuffle-packet:before,
+      .shuffle-riffle:before {
+        content: '♠';
+        display: grid;
+        place-items: center;
+        position: absolute;
+        inset: 7px;
+        border: 1px solid #a1cbb07a;
+        border-radius: 5px;
+        background: #214d3b66;
+      }
+      .shuffle-packet.left {
+        left: 24px;
+        animation: shuffle-left 1.08s ease-in-out infinite;
+      }
+      .shuffle-packet.right {
+        right: 24px;
+        animation: shuffle-right 1.08s ease-in-out infinite;
+      }
+      .shuffle-riffle {
+        left: 87px;
+        top: 15px;
+        opacity: 0;
+        box-shadow: 0 5px 12px #09251b88;
+        animation: shuffle-riffle 1.08s ease-in-out infinite;
+      }
+      .shuffle-riffle:nth-child(4) {
+        animation-delay: 0.13s;
+      }
+      .shuffle-riffle:nth-child(5) {
+        animation-delay: 0.26s;
+      }
+      @keyframes shuffle-left {
+        0%,
+        100% {
+          transform: translateX(0) rotate(-12deg);
+        }
+        50%,
+        65% {
+          transform: translateX(55px) rotate(-2deg) translateY(5px);
+        }
+      }
+      @keyframes shuffle-right {
+        0%,
+        100% {
+          transform: translateX(0) rotate(12deg);
+        }
+        50%,
+        65% {
+          transform: translateX(-55px) rotate(2deg) translateY(5px);
+        }
+      }
+      @keyframes shuffle-riffle {
+        0%,
+        20%,
+        100% {
+          opacity: 0;
+          transform: translate(-37px, -8px) rotate(-15deg);
+        }
+        40% {
+          opacity: 1;
+          transform: translate(30px, -25px) rotate(12deg);
+        }
+        68% {
+          opacity: 1;
+          transform: translate(0, 7px) rotate(0);
+        }
+        82% {
+          opacity: 0;
+          transform: translate(0, 7px) rotate(0);
+        }
+      }
+      .shuffle-title {
+        font-size: clamp(23px, 4vw, 32px);
+        font-weight: 750;
+        letter-spacing: -0.04em;
+        line-height: 1.25;
+      }
+      .shuffle-sub {
+        font-size: 14px;
+        color: #cee2d3;
+      }
+      .shuffle-wait {
+        font-size: 12px;
+        color: #b6d2bf;
+      }
+      .shuffle-indicator {
+        height: 4px;
+        width: 130px;
+        border-radius: 4px;
+        background: #113426;
+        overflow: hidden;
+      }
+      .shuffle-indicator i {
+        display: block;
+        width: 45%;
+        height: 100%;
+        background: var(--mint);
+        border-radius: 4px;
+        animation: shuffle-indicator 1s ease-in-out infinite;
+      }
+      @keyframes shuffle-indicator {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(320%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .shuffle-packet,
+        .shuffle-riffle,
+        .shuffle-indicator i {
+          animation: none !important;
+        }
+        .shuffle-riffle {
+          opacity: 0;
+        }
+        .shuffle-indicator i {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <!-- Session overview -->
+      <header class="top">
+        <div class="brand">
+          <span class="mark" aria-hidden="true">♠</span>
+          <div>
+            <h1>Blackjack Lab</h1>
+            <p>Blackjack basic strategy simulator · Virtual play</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button
+            class="btn ghost small"
+            id="performanceToggle"
+            type="button"
+            aria-pressed="false"
+            aria-controls="accuracyMetric perfectMetric"
+          >
+            Show performance stats
+          </button>
+          <div class="save" id="saveStatus" role="status">
+            <span class="dot"></span><span id="saveText">Loading progress…</span>
+          </div>
+        </div>
+      </header>
+      <section class="metrics performance-hidden" id="sessionMetrics" aria-label="Session statistics">
+        <div class="metric">
+          <label>Bankroll</label><strong id="bankroll">$600</strong
+          ><small id="cashMeta">Starting balance $600</small>
+        </div>
+        <div class="metric">
+          <label>Net P&amp;L</label><strong id="pnl">$0</strong><small>Settled rounds</small>
+        </div>
+        <div class="metric" id="accuracyMetric" hidden>
+          <label>Decision accuracy</label><strong id="accuracy">—</strong
+          ><small id="accuracyMeta">0 decisions</small>
+        </div>
+        <div class="metric" id="perfectMetric" hidden>
+          <label>Perfect rounds</label><strong id="perfect">—</strong
+          ><small id="perfectMeta">Graded rounds only</small>
+        </div>
+        <div class="metric">
+          <label>Rounds played</label><strong id="rounds">0</strong
+          ><small id="roundsMeta">W 0 · L 0 · P 0</small>
+        </div>
+      </section>
+      <div class="layout">
+        <div>
+          <!-- Playing table -->
+          <section class="box" aria-label="Blackjack table">
+            <div class="felt">
+              <div class="shuffle-overlay" id="shuffleOverlay" hidden role="status" aria-live="polite">
+                <div class="shuffle-content">
+                  <div class="shuffle-packets" aria-hidden="true">
+                    <span class="shuffle-packet left"></span><span class="shuffle-packet right"></span
+                    ><span class="shuffle-riffle"></span><span class="shuffle-riffle"></span
+                    ><span class="shuffle-riffle"></span>
+                  </div>
+                  <div class="shuffle-title">Shuffling cards…</div>
+                  <div class="shuffle-sub" id="shuffleSub">Preparing a new shoe</div>
+                  <div class="shuffle-indicator" aria-hidden="true"><i></i></div>
+                  <div class="shuffle-wait" id="shuffleWait">Please wait for the dealer.</div>
+                </div>
+              </div>
+              <div class="tabletop">
+                <div>
+                  <div id="tableRules">6 decks · H17</div>
+                  <div id="roundTimer" class="round-timer" aria-label="Round play time">Play time —</div>
+                </div>
+                <div>
+                  <span id="shoeLabel">Shoe 1</span>
+                  <div class="shoe-track" aria-hidden="true"><div id="shoeBar"></div></div>
+                </div>
+              </div>
+              <div class="dealer">
+                <div class="table-title">Dealer</div>
+                <div class="cards" id="dealerCards"></div>
+                <div class="total" id="dealerTotal"></div>
+              </div>
+              <div class="table-rule"></div>
+              <div class="table-title">Your hand</div>
+              <div class="player-row" id="playerHands"></div>
+              <div class="big-message" id="tableMessage"></div>
+              <div class="sub-message" id="tableSub"></div>
+            </div>
+            <div class="controls" id="controls"></div>
+          </section>
+
+          <!-- Missed hands and round history -->
+          <section class="box history" id="missedArchive">
+            <details class="settings-details" id="missedDetails">
+              <summary>Review missed hands</summary>
+              <div id="missedArchiveBody">
+                <div class="archive-toolbar">
+                  <label for="missedFilter" class="mini">Show</label
+                  ><select id="missedFilter">
+                    <option value="all">All missed rounds</option>
+                    <option value="pending">Not yet reviewed</option>
+                    <option value="reviewed">Reviewed</option>
+                  </select>
+                </div>
+                <div id="missedList"></div>
+              </div>
+            </details>
+          </section>
+          <section class="box history">
+            <div class="sectionhead">
+              <h2>Recent rounds</h2>
+              <small id="timingSummary">Up to 100 saved</small>
+            </div>
+            <div id="history"></div>
+            <p class="mini timing-note">
+              Play = deal to settlement.
+              <span id="historyCountTiming">To review = deal to first review reveal. </span>Timing pauses
+              when the tab is hidden; earlier untimed rounds show —.
+            </p>
+            <p class="mini timing-note" id="historyCountNote">
+              Optimal bet = pre-deal practice ramp target, not a risk-optimized wager. Green = exact
+              match; red = different amount. Older bets without recorded targets show —.
+            </p>
+          </section>
+        </div>
+        <aside class="right">
+          <!-- Round review -->
+          <section class="box panel" id="review">
+            <details class="settings-details" id="reviewDetails">
+              <summary id="reviewToggle">Show round review (R)</summary>
+              <div id="reviewBody" aria-live="polite"></div>
+            </details>
+          </section>
+
+          <!-- Session settings and backups -->
+          <section class="box panel">
+            <details class="settings-details" id="settingsDetails" open>
+              <summary>Session settings</summary>
+              <div class="settings-grid">
+                <div class="field">
+                  <label for="startAmount">Starting bankroll ($)</label
+                  ><input id="startAmount" type="number" min="1" max="1000000000" step="1" value="600" />
+                </div>
+                <div class="field">
+                  <label for="decks">Decks</label
+                  ><select id="decks">
+                    <option>1</option>
+                    <option>2</option>
+                    <option>3</option>
+                    <option>4</option>
+                    <option>5</option>
+                    <option selected>6</option>
+                    <option>7</option>
+                    <option>8</option>
+                  </select>
+                </div>
+                <div class="field" style="grid-column: 1/-1">
+                  <label for="minBet">Minimum bet ($)</label
+                  ><input id="minBet" type="number" min="1" max="1000000000" step="1" value="25" />
+                </div>
+              </div>
+              <div class="settings-actions">
+                <button id="applyMinimum" class="btn small">Apply minimum bet</button
+                ><button id="newSession" class="btn small">Start new session</button>
+              </div>
+              <div class="mini" style="margin-top: 8px">
+                Apply minimum bet to future rounds without resetting progress. Start new session applies
+                all settings and resets bankroll, shoe, and statistics.
+              </div>
+              <div class="split-line"></div>
+              <div class="settings-actions">
+                <button class="btn ghost small" id="export">Export backup</button
+                ><button class="btn ghost small" id="import">Import backup</button
+                ><input type="file" accept=".json,application/json" id="importFile" hidden />
+              </div>
+              <div class="mini" style="margin-top: 8px">
+                Progress is saved automatically in this browser. Back up before moving the file or
+                switching browsers.
+              </div>
+              <div class="notice" id="settingsNotice" role="status"></div>
+            </details>
+          </section>
+
+          <!-- Counting preferences -->
+          <section class="box panel">
+            <details class="settings-details" id="countingSettings" open>
+              <summary>Counting settings</summary>
+              <label class="counting-option" for="countingEnabled"
+                ><input id="countingEnabled" type="checkbox" checked />Enable card-counting
+                feedback</label
+              >
+              <p class="mini counting-description" id="countingDescription">
+                Show Hi-Lo counts, count-adjusted edge, practice bet targets and count-related timing in
+                reviews and history.
+              </p>
+            </details>
+          </section>
+
+          <!-- Table rules -->
+          <section class="box panel">
+            <details class="settings-details" id="ruleSettings" open>
+              <summary>Table rules</summary>
+              <div
+                id="ruleDraftStatus"
+                class="rule-draft-status"
+                role="status"
+                aria-live="polite"
+                hidden
+              >
+                <strong>Unapplied rule changes</strong
+                ><span
+                  >Preview only. Apply table rules to save, or collapse this section to discard
+                  changes.</span
+                >
+              </div>
+              <div class="edge-box">
+                <div class="mini" id="rulesEdgeLabel">Rules-based edge · next round</div>
+                <strong id="rulesEdge" class="edge-rule-value">—</strong>
+                <div class="edge-note" id="appliedEdgeNote" hidden></div>
+                <p class="edge-note">
+                  Fresh-shoe estimate assuming basic strategy, using the current number of decks.
+                  <span id="edgeCountNote"
+                    >Count-adjusted estimates are in the hidden round review. </span
+                  ><a
+                    href="https://wizardofodds.com/games/blackjack/composition-dependent-benefit/"
+                    target="_blank"
+                    rel="noopener"
+                    >Baseline data</a
+                  >
+                  ·
+                  <a
+                    href="https://wizardofodds.com/games/blackjack/rule-variations/"
+                    target="_blank"
+                    rel="noopener"
+                    >Rule adjustments</a
+                  >.
+                </p>
+              </div>
+              <div class="settings-grid">
+                <div class="field">
+                  <label for="soft17">Dealer on soft 17</label
+                  ><select id="soft17">
+                    <option value="H17">Hit (H17)</option>
+                    <option value="S17">Stand (S17)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="payout">Blackjack pays</label
+                  ><select id="payout">
+                    <option value="3:2">3:2</option>
+                    <option value="6:5">6:5</option>
+                    <option value="1:1">1:1</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="das">Double after split</label
+                  ><select id="das">
+                    <option value="yes">Allowed</option>
+                    <option value="no">Not allowed</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="surrenderRule">Late surrender</label
+                  ><select id="surrenderRule">
+                    <option value="yes">Allowed</option>
+                    <option value="no">Not allowed</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="doubleRule">Doubling</label
+                  ><select id="doubleRule">
+                    <option value="any">Any two cards</option>
+                    <option value="9-11">Hard 9–11</option>
+                    <option value="10-11">Hard 10–11</option>
+                    <option value="none">Not allowed</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="maxHands">Maximum split hands</label
+                  ><select id="maxHands">
+                    <option value="4">4 hands</option>
+                    <option value="3">3 hands</option>
+                    <option value="2">2 hands</option>
+                    <option value="1">No splitting</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="insuranceRule">Insurance</label
+                  ><select id="insuranceRule">
+                    <option value="yes">Offered</option>
+                    <option value="no">Not offered</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="peekRule">Dealer blackjack check</label
+                  ><select id="peekRule">
+                    <option value="standard">Standard Las Vegas peek</option>
+                    <option value="deferDecline">Defer after insurance decline (practice)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="penetration">Cut-card penetration</label
+                  ><select id="penetration">
+                    <option value="auto">Deck-based (Strip-style)</option>
+                    <option value="50">50%</option>
+                    <option value="60">60%</option>
+                    <option value="65">65%</option>
+                    <option value="70">70%</option>
+                    <option value="75">75%</option>
+                    <option value="80">80%</option>
+                    <option value="85">85%</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="dealPace">Dealer pace</label
+                  ><select id="dealPace">
+                    <option value="600" selected>Dealer pace · 0.6s/card</option>
+                    <option value="300">Fast · 0.3s/card</option>
+                    <option value="1000">Slow · 1s/card</option>
+                    <option value="0">Instant</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="dealStyle">Dealing style</label
+                  ><select id="dealStyle">
+                    <option value="auto">Deck-based (Strip-style)</option>
+                    <option value="shoe">Face-up shoe</option>
+                    <option value="pitch">Hand-dealt / pitch</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="burnRule">Burn at new shuffle</label
+                  ><select id="burnRule">
+                    <option value="hidden">One face-down card</option>
+                    <option value="visible">One exposed card</option>
+                    <option value="none">No burn card</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-actions">
+                <button class="btn small" id="applyRules">Apply table rules</button
+                ><button class="btn small ghost" id="shuffleNow">Shuffle now</button>
+              </div>
+              <div class="notice" id="ruleNotice" role="status"></div>
+              <div class="mini" style="margin-top: 8px">
+                Gameplay rules and dealer pace apply from the next round. Cut card, dealing style and
+                burn settings apply at the next shuffle. Shuffle now applies them immediately between
+                rounds.
+              </div>
+              <div class="split-line"></div>
+              <p class="rules" id="activeRules"></p>
+              <p class="rules" id="shoeRules" style="margin-top: 8px"></p>
+              <p class="rules" style="margin-top: 8px">
+                Strip-style presets are illustrative, not a particular casino’s rules. See
+                <a
+                  href="https://wizardofvegas.com/guides/blackjack-survey/"
+                  target="_blank"
+                  rel="noopener"
+                  >Las Vegas blackjack survey</a
+                >
+                and
+                <a
+                  href="https://www.venetianlasvegas.com/resort/casino/table-games/how-to-play-blackjack.html"
+                  target="_blank"
+                  rel="noopener"
+                  >Venetian dealing rules</a
+                >.
+              </p>
+              <p class="rules" style="margin-top: 10px">
+                Grading uses the
+                <a
+                  href="https://www.blackjackapprenticeship.com/wp-content/uploads/2024/09/H17-Basic-Strategy.pdf"
+                  target="_blank"
+                  rel="noopener"
+                  >BJA H17 chart</a
+                >
+                with
+                <a
+                  href="https://www.blackjackapprenticeship.com/why-the-differences-in-basic-strategy/"
+                  target="_blank"
+                  rel="noopener"
+                  >S17 adjustments</a
+                >,
+                <a
+                  href="https://wizardofodds.com/games/blackjack/surrender/"
+                  target="_blank"
+                  rel="noopener"
+                  >surrender adjustments</a
+                >
+                and legal-action fallbacks. Multi-deck total-dependent guidance is used for all shoe
+                sizes; unusual rules may have additional exceptions. No count-based deviations.
+              </p>
+            </details>
+          </section>
+        </aside>
+      </div>
+      <p class="footnote">
+        Practice tool only. Virtual P&amp;L is not a prediction of results with real money. Basic
+        strategy does not guarantee profit. Browser storage can be cleared; keep a backup if progress
+        matters.
+      </p>
+    </main>
+    <script>
+      'use strict';
+
+      // Configuration and session state
+      const VERSION = 1,
+        KEY = 'blackjack-lab-h17-v1',
+        RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'],
+        SUITS = ['♠', '♥', '♣', '♦'],
+        ACTIONS = {
+          H: 'Hit',
+          S: 'Stand',
+          D: 'Double',
+          P: 'Split',
+          R: 'Surrender',
+          I: 'Take insurance',
+          N: 'Decline insurance',
+        },
+        DECKS = [1, 2, 3, 4, 5, 6, 7, 8],
+        MAX = 100000000000;
+      const DEFAULT_RULES = Object.freeze({
+        soft17: 'H17',
+        payout: '3:2',
+        das: true,
+        surrender: true,
+        double: 'any',
+        maxHands: 4,
+        insurance: true,
+        peekRule: 'standard',
+        penetration: 'auto',
+        dealStyle: 'auto',
+        dealPace: '600',
+        burn: 'hidden',
+      });
+      let s,
+        storageOK = true,
+        loadedFresh = false;
+      const MISSED_LIMIT = 1000;
+      let dealAnimation = null,
+        dealTimeout = null,
+        shuffleAnimation = null,
+        shuffleTimeout = null;
+      const SHUFFLE_MS = 1800;
+      let clockRound = null,
+        clockStage = null,
+        clockStarted = Date.now(),
+        lastClockSave = Date.now();
+      let selectedMissed = null,
+        missedPage = 0;
+      const MISSED_PAGE_SIZE = 30;
+
+      // Shared utilities and formatting
+      const $ = (id) => document.getElementById(id);
+      const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+      const money = (n) =>
+        new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+          minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+          maximumFractionDigits: 2,
+        }).format(n);
+      const signed = (n) => (n > 0 ? '+' : '') + money(n),
+        fmtCount = (n) => (n > 0 ? '+' : '') + n,
+        esc = (x) =>
+          String(x).replace(
+            /[&<>"']/g,
+            (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+          );
+      const color = (n) => (n > 0 ? 'positive' : n < 0 ? 'negative' : '');
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+
+      // Cards and hand values
+      const value = (c) => (c.r === 'A' ? 11 : ['J', 'Q', 'K', '10'].includes(c.r) ? 10 : Number(c.r));
+      const hiLo = (c) =>
+        value(c) >= 2 && value(c) <= 6 ? 1 : value(c) === 10 || value(c) === 11 ? -1 : 0;
+      const total = (cards) => {
+        let n = cards.reduce((a, c) => a + value(c), 0),
+          aces = cards.filter((c) => c.r === 'A').length;
+        while (n > 21 && aces > 0) {
+          n -= 10;
+          aces--;
+        }
+        return { n, soft: aces > 0 };
+      };
+      const natural = (h) => !h.split && h.cards.length === 2 && total(h.cards).n === 21;
+      const pair = (cs) => cs.length === 2 && value(cs[0]) === value(cs[1]);
+      const showTotal = (cs) => {
+        if (!cs.length) return '';
+        let t = total(cs);
+        return (t.soft ? 'Soft ' : '') + t.n;
+      };
+      const cardText = (cs) => cs.map((c) => c.r + c.s).join(' ');
+      const rankLabel = (u) => (u === 11 ? 'A' : String(u));
+
+      function validCard(c) {
+        return c && RANKS.includes(c.r) && SUITS.includes(c.s);
+      }
+      const current = () => s.round?.hands[s.round.active];
+
+      // Table rules
+
+      function validRules(r) {
+        return (
+          r &&
+          ['0', '300', '600', '1000'].includes(r.dealPace) &&
+          ['standard', 'deferDecline'].includes(r.peekRule) &&
+          ['auto', '50', '60', '65', '70', '75', '80', '85'].includes(r.penetration) &&
+          ['auto', 'shoe', 'pitch'].includes(r.dealStyle) &&
+          ['hidden', 'visible', 'none'].includes(r.burn) &&
+          ['H17', 'S17'].includes(r.soft17) &&
+          ['3:2', '6:5', '1:1'].includes(r.payout) &&
+          typeof r.das === 'boolean' &&
+          typeof r.surrender === 'boolean' &&
+          ['any', '9-11', '10-11', 'none'].includes(r.double) &&
+          [1, 2, 3, 4].includes(r.maxHands) &&
+          typeof r.insurance === 'boolean'
+        );
+      }
+
+      function ruleLabel(r) {
+        return (
+          r.soft17 +
+          ' · ' +
+          r.payout +
+          ' · ' +
+          (r.das && r.double !== 'none' ? 'DAS' : 'No DAS') +
+          ' · ' +
+          (r.surrender ? 'LS' : 'No LS')
+        );
+      }
+
+      function ruleDescription(r) {
+        return (
+          (r.soft17 === 'H17' ? 'Dealer hits soft 17' : 'Dealer stands on all 17s') +
+          ' · Blackjack ' +
+          r.payout +
+          ' · ' +
+          (r.double === 'any'
+            ? 'Double on any two cards'
+            : r.double === 'none'
+              ? 'No doubling'
+              : 'Double on hard ' + r.double) +
+          ' · ' +
+          (r.das && r.double !== 'none' ? 'DAS allowed' : 'No DAS') +
+          ' · ' +
+          (r.surrender ? 'Late surrender' : 'No surrender') +
+          ' · ' +
+          (r.maxHands === 1 ? 'No splitting' : 'Up to ' + r.maxHands + ' hands after splitting') +
+          ' · ' +
+          (r.insurance ? 'Insurance offered' : 'No insurance') +
+          ' · ' +
+          (r.peekRule === 'standard'
+            ? 'US hole-card peek'
+            : 'Practice: defer peek after insurance decline; original wager only if dealer blackjack') +
+          ' · Split aces receive one card, no resplitting aces. Hard 17 always stands. Dealer pace: ' +
+          (r.dealPace === '0' ? 'instant' : Number(r.dealPace) / 1000 + 's per card') +
+          '.'
+        );
+      }
+
+      function doubleAllowed(h, r) {
+        if (h.cards.length !== 2 || r.double === 'none' || (h.split && !r.das)) return false;
+        if (r.double === 'any') return true;
+        const t = total(h.cards);
+        return !t.soft && t.n >= Number(r.double.split('-')[0]) && t.n <= 11;
+      }
+
+      // House edge and player edge estimates
+      // House advantage in percentage points: total-dependent basic strategy, 3:2, no surrender, no resplit aces.
+      // Rows are 1–8 decks; columns H17/no DAS, H17/DAS, S17/no DAS, S17/DAS.
+      // Wizard of Odds: composition-dependent-benefit and rule-variations (linked in UI).
+      const RULE_EDGE_BASE = [
+        [0.1881, 0.0438, -0.0026, -0.1442],
+        [0.5365, 0.3911, 0.335, 0.1923],
+        [0.6505, 0.5053, 0.4424, 0.3001],
+        [0.7067, 0.5617, 0.4951, 0.353],
+        [0.7404, 0.5957, 0.5268, 0.3849],
+        [0.7629, 0.6184, 0.548, 0.4062],
+        [0.779, 0.6346, 0.5631, 0.4214],
+        [0.7911, 0.6468, 0.5744, 0.4329],
+      ];
+
+      function rulesHouseEdge(decks, r) {
+        const noDouble = r.double === 'none',
+          noSplit = r.maxHands === 1,
+          hasDAS = r.das || noDouble || noSplit;
+        let e = RULE_EDGE_BASE[decks - 1][(r.soft17 === 'S17' ? 2 : 0) + (hasDAS ? 1 : 0)];
+        // Payout-only difference: exact probability of a player natural that is not tied by dealer natural.
+        const cards = 52 * decks,
+          aces = 4 * decks,
+          tens = 16 * decks;
+        const paidNatural =
+          ((2 * aces * tens) / (cards * (cards - 1))) *
+          (1 - (2 * (aces - 1) * (tens - 1)) / ((cards - 2) * (cards - 3)));
+        e += 100 * paidNatural * (r.payout === '6:5' ? 0.3 : r.payout === '1:1' ? 0.5 : 0);
+        if (r.surrender) e -= 0.07;
+        if (noDouble && noSplit) e += 1.91;
+        else {
+          if (noDouble) e += 1.48;
+          else if (r.double === '9-11') e += 0.09;
+          else if (r.double === '10-11') e += 0.18;
+          if (noSplit) e += 0.57;
+          else if (r.maxHands === 2) e += 0.1;
+          else if (r.maxHands === 3) e += 0.01;
+        }
+        return e;
+      }
+
+      function estimatePlayerEdge(decks, r, tc = 0) {
+        return -rulesHouseEdge(decks, r) + 0.5 * tc;
+      }
+
+      function edgeText(e) {
+        if (e == null || !Number.isFinite(e)) return '—';
+        if (Math.abs(e) < 0.05) return 'Near even (<0.1%)';
+        return (e > 0 ? 'Player ~' : 'House ~') + Math.abs(e).toFixed(1) + '%';
+      }
+
+      function edgeColor(e) {
+        return e == null || !Number.isFinite(e) || Math.abs(e) < 0.05
+          ? ''
+          : e > 0
+            ? 'positive'
+            : 'negative';
+      }
+
+      function edgeStat(label, e) {
+        return (
+          '<div class="edge-stat"><small>' +
+          esc(label) +
+          '</small><strong class="' +
+          edgeColor(e) +
+          '">' +
+          esc(edgeText(e)) +
+          '</strong></div>'
+        );
+      }
+
+      function edgeReviewHTML(r, bet) {
+        const before = r.betEvaluation?.trueCount,
+          missed = r.decisions.length - r.correct;
+        const played = Number.isFinite(before) ? estimatePlayerEdge(s.decks, r.rules, before) : null;
+        const next = estimatePlayerEdge(s.decks, s.rules, bet.tc);
+        return (
+          '<div class="edge-box"><h4>Estimated edge</h4><div class="edge-grid">' +
+          edgeStat('Rules only · played hand', estimatePlayerEdge(s.decks, r.rules)) +
+          edgeStat('Before this round', played) +
+          edgeStat(bet.due ? 'Next round · fresh shoe' : 'Next round · current shoe', next) +
+          '</div><p class="edge-note">' +
+          (played === null
+            ? 'Pre-deal count unavailable for this older round. '
+            : 'Before the deal: TC ' + fmtCount(Number(before.toFixed(2))) + '. ') +
+          (bet.due
+            ? 'Next shoe uses expected TC 0. '
+            : 'Next round: TC ' + fmtCount(Number(bet.tc.toFixed(2))) + '. ') +
+          'Estimate = rules-based player edge + 0.5 percentage points × true count. <a href="https://blackjackincolor.com/truecount2.htm" target="_blank" rel="noopener">Count model</a>.</p><p class="edge-note">' +
+          (missed > 0
+            ? missed +
+              ' missed decision' +
+              (missed === 1 ? '' : 's') +
+              ' this round; the estimate does not price those mistakes. '
+            : '') +
+          'This is an approximation, not the exact EV of your cards or actual decisions. Rule effects are approximate; the count model is especially rough with unusual rules or extreme counts and may overstate edge without count-based deviations. Insurance, burn, penetration and practice-only peek differences are not separately modeled.</p></div>'
+        );
+      }
+
+      // Shoe management and practice bets
+
+      function freshShoe(decks) {
+        let a = [];
+        for (let i = 0; i < decks; i++) for (const s of SUITS) for (const r of RANKS) a.push({ r, s });
+        for (let i = a.length - 1; i > 0; i--) {
+          let j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function shoeProfile(decks, rules) {
+        const pen =
+          rules.penetration === 'auto'
+            ? decks === 1
+              ? 50
+              : decks === 2
+                ? 60
+                : decks <= 4
+                  ? 70
+                  : 75
+            : Number(rules.penetration);
+        return {
+          pen,
+          cut: Math.ceil((decks * 52 * (100 - pen)) / 100),
+          style: rules.dealStyle === 'auto' ? (decks === 1 ? 'pitch' : 'shoe') : rules.dealStyle,
+          burn: rules.burn,
+          burned: false,
+          burnCard: null,
+        };
+      }
+
+      function makeShoe(decks, rules) {
+        const shoe = freshShoe(decks),
+          profile = shoeProfile(decks, rules);
+        let running = 0;
+        if (profile.burn !== 'none') {
+          const c = shoe.pop();
+          profile.burned = true;
+          if (profile.burn === 'visible') {
+            profile.burnCard = c;
+            running = hiLo(c);
+          }
+        }
+        return { shoe, shoeProfile: profile, running };
+      }
+
+      function validShoeProfile(p, decks) {
+        return (
+          p &&
+          Number.isInteger(p.pen) &&
+          p.pen >= 50 &&
+          p.pen <= 85 &&
+          p.cut === Math.ceil((decks * 52 * (100 - p.pen)) / 100) &&
+          ['pitch', 'shoe'].includes(p.style) &&
+          ['hidden', 'visible', 'none'].includes(p.burn) &&
+          typeof p.burned === 'boolean' &&
+          (p.burned && p.burn === 'visible' ? validCard(p.burnCard) : p.burnCard === null)
+        );
+      }
+
+      function shuffleDue() {
+        return s.shoe.length <= s.shoeProfile.cut;
+      }
+
+      function reshuffle() {
+        Object.assign(s, makeShoe(s.decks, s.rules));
+        s.shoeNo++;
+      }
+
+      function shoeDescription() {
+        const p = s.shoeProfile;
+        return (
+          'Active shoe: ' +
+          (p.style === 'pitch' ? 'hand-dealt / pitch (your own cards remain visible)' : 'face-up shoe') +
+          ' · ' +
+          p.pen +
+          '% dealt target · Cut at ' +
+          p.cut +
+          ' cards remaining · ' +
+          (p.burned
+            ? p.burn === 'visible'
+              ? 'Burn card exposed: ' + cardText([p.burnCard])
+              : 'One unseen burn card'
+            : 'No burn card recorded') +
+          ' · ' +
+          (shuffleDue()
+            ? 'Cut reached: shuffle before next round.'
+            : 'Finish the current round when the cut is reached.')
+        );
+      }
+
+      function practiceUnits(tc) {
+        const n = Math.floor(tc);
+        return n <= 0 ? 1 : n === 1 ? 2 : n === 2 ? 4 : n === 3 ? 6 : 8;
+      }
+
+      function practiceBet(r) {
+        const due = shuffleDue(),
+          same = s.shoeNo === r.shoeNo,
+          tc = due ? 0 : s.shoe.length ? s.running / (s.shoe.length / 52) : 0,
+          units = practiceUnits(tc);
+        return { units, amount: units * s.minBet, tc, due, same };
+      }
+
+      function draw(visible = true) {
+        if (!s.shoe.length) throw new Error('Shoe exhausted');
+        let c = s.shoe.pop();
+        if (visible) s.running += hiLo(c);
+        return c;
+      }
+
+      // Session creation, validation and local storage
+
+      function initial(
+        start = 600,
+        decks = 6,
+        minBet = 25,
+        rules = DEFAULT_RULES,
+        countingEnabled = true,
+      ) {
+        return {
+          version: VERSION,
+          start,
+          bank: start,
+          decks,
+          minBet,
+          countingEnabled,
+          rules: { ...rules },
+          bet: Math.max(minBet, Math.min(10, start)),
+          ...makeShoe(decks, rules),
+          shoeNo: 1,
+          round: null,
+          stats: { ...initialStats },
+          history: [],
+          sessionNo: 1,
+          missed: [],
+        };
+      }
+
+      function validMinimum(n) {
+        return Number.isInteger(n) && n >= 1 && n <= 1000000000;
+      }
+
+      function validBetEvaluation(e) {
+        return (
+          e == null ||
+          (Number.isFinite(e.trueCount) &&
+            Number.isSafeInteger(e.running) &&
+            validMinimum(e.min) &&
+            [1, 2, 4, 6, 8].includes(e.units) &&
+            e.target === e.units * e.min)
+        );
+      }
+
+      function missedID(m) {
+        return m.session + ':' + m.round;
+      }
+
+      function makeMissed(h, session, r = null, decks = null) {
+        return {
+          session,
+          round: h.round,
+          hand: h.hand,
+          dealer: h.dealer,
+          net: h.net,
+          total: h.total,
+          correct: h.correct,
+          reviewed: false,
+          rules: r
+            ? (decks ? decks + ' decks · ' : '') +
+              ruleLabel(r.rules) +
+              (r.deferredPeek ? ' · Deferred peek' : '')
+            : null,
+          decisions: r ? clone(r.decisions) : null,
+        };
+      }
+
+      function validMissed(m) {
+        return (
+          m &&
+          Number.isSafeInteger(m.session) &&
+          m.session >= 1 &&
+          Number.isSafeInteger(m.round) &&
+          m.round >= 1 &&
+          typeof m.hand === 'string' &&
+          typeof m.dealer === 'string' &&
+          Number.isFinite(m.net) &&
+          Number.isSafeInteger(m.total) &&
+          Number.isSafeInteger(m.correct) &&
+          m.total > m.correct &&
+          m.correct >= 0 &&
+          typeof m.reviewed === 'boolean' &&
+          (m.rules === null || typeof m.rules === 'string') &&
+          (m.decisions === null ||
+            (Array.isArray(m.decisions) &&
+              m.decisions.length === m.total &&
+              m.decisions.every(
+                (d) =>
+                  d &&
+                  ACTIONS[d.chosen] &&
+                  ACTIONS[d.best] &&
+                  typeof d.label === 'string' &&
+                  typeof d.reason === 'string',
+              )))
+        );
+      }
+
+      function migrate(x) {
+        if (x && typeof x === 'object') {
+          if (x.countingEnabled === undefined) x.countingEnabled = true;
+          if (x.sessionNo === undefined) x.sessionNo = 1;
+          if (x.stats && typeof x.stats === 'object')
+            for (const k of ['timedRounds', 'playMsTotal', 'checkedRounds', 'checkMsTotal'])
+              if (x.stats[k] === undefined) x.stats[k] = 0;
+          if (x.round && x.round.phase !== 'review' && x.round.timing === undefined)
+            x.round.timing = { playMs: 0, checkMs: 0, checked: false, partial: true };
+          if (x.minBet === undefined) x.minBet = 1;
+          if (x.rules === undefined) x.rules = { ...DEFAULT_RULES };
+          else if (x.rules && typeof x.rules === 'object') x.rules = { ...DEFAULT_RULES, ...x.rules };
+          if (x.round) {
+            if (x.round.rules === undefined) x.round.rules = { ...DEFAULT_RULES };
+            else if (x.round.rules && typeof x.round.rules === 'object')
+              x.round.rules = { ...DEFAULT_RULES, ...x.round.rules };
+          }
+          if (x.shoeProfile === undefined && DECKS.includes(x.decks) && validRules(x.rules))
+            x.shoeProfile = shoeProfile(x.decks, x.rules);
+          if (x.missed === undefined && Array.isArray(x.history)) {
+            const current = x.round?.phase === 'review' ? x.round : null;
+            x.missed = x.history
+              .filter(
+                (h) =>
+                  h && Number.isInteger(h.total) && Number.isInteger(h.correct) && h.correct < h.total,
+              )
+              .map((h) =>
+                makeMissed(
+                  h,
+                  x.sessionNo,
+                  current && h.round === x.stats?.rounds && Array.isArray(current.decisions)
+                    ? current
+                    : null,
+                  x.decks,
+                ),
+              )
+              .slice(0, MISSED_LIMIT);
+          }
+        }
+        return x;
+      }
+
+      function isValid(x) {
+        try {
+          if (
+            !x ||
+            x.version !== VERSION ||
+            typeof x.countingEnabled !== 'boolean' ||
+            !DECKS.includes(x.decks) ||
+            !validRules(x.rules) ||
+            !validShoeProfile(x.shoeProfile, x.decks) ||
+            !Number.isFinite(x.start) ||
+            x.start < 1 ||
+            x.start > MAX ||
+            !Number.isFinite(x.bank) ||
+            x.bank < 0 ||
+            x.bank > MAX ||
+            !validMinimum(x.minBet) ||
+            !Number.isFinite(x.bet) ||
+            x.bet < x.minBet ||
+            !Number.isInteger(x.shoeNo) ||
+            !Number.isInteger(x.running) ||
+            !Array.isArray(x.shoe) ||
+            x.shoe.length > x.decks * 52 ||
+            !x.shoe.every(validCard) ||
+            !Array.isArray(x.history) ||
+            x.history.length > 100 ||
+            !Number.isSafeInteger(x.sessionNo) ||
+            x.sessionNo < 1 ||
+            !Array.isArray(x.missed) ||
+            x.missed.length > MISSED_LIMIT ||
+            !x.missed.every(validMissed)
+          )
+            return false;
+          for (const k of Object.keys(initialStats))
+            if (!Number.isSafeInteger(x.stats?.[k]) || x.stats[k] < 0) return false;
+          for (const h of x.history)
+            if (
+              !h ||
+              !validBetEvaluation(h.betEvaluation) ||
+              !Number.isSafeInteger(h.round) ||
+              typeof h.hand !== 'string' ||
+              typeof h.dealer !== 'string' ||
+              !Number.isFinite(h.net) ||
+              !Number.isSafeInteger(h.total) ||
+              !Number.isSafeInteger(h.correct) ||
+              !Number.isFinite(h.running) ||
+              !Number.isFinite(h.trueCount)
+            )
+              return false;
+          if (x.round) {
+            const r = x.round;
+            if (!validBetEvaluation(r.betEvaluation)) return false;
+            if (r.timing !== undefined && !validTiming(r.timing)) return false;
+            if (
+              !validRules(r.rules) ||
+              !['insurance', 'player', 'review'].includes(r.phase) ||
+              !Array.isArray(r.dealer) ||
+              r.dealer.length < 2 ||
+              !r.dealer.every(validCard) ||
+              !Array.isArray(r.hands) ||
+              r.hands.length < 1 ||
+              r.hands.length > 4 ||
+              !Number.isFinite(r.bankBefore) ||
+              !Number.isFinite(r.countBefore) ||
+              !Number.isInteger(r.active) ||
+              !Array.isArray(r.decisions) ||
+              !Number.isFinite(r.insurance) ||
+              !Number.isFinite(r.bet) ||
+              r.bet <= 0 ||
+              r.insurance < 0
+            )
+              return false;
+            if (r.phase === 'player' && (r.active < 0 || r.active >= r.hands.length)) return false;
+            for (const h of r.hands)
+              if (
+                !Array.isArray(h.cards) ||
+                !h.cards.length ||
+                !h.cards.every(validCard) ||
+                !Number.isFinite(h.stake) ||
+                h.stake <= 0 ||
+                !['playing', 'stood', 'bust', 'surrender', 'done'].includes(h.status) ||
+                !Number.isInteger(h.actions) ||
+                !Number.isFinite(h.profit) ||
+                typeof h.result !== 'string'
+              )
+                return false;
+            for (const d of r.decisions)
+              if (
+                !ACTIONS[d.chosen] ||
+                !ACTIONS[d.best] ||
+                typeof d.label !== 'string' ||
+                typeof d.reason !== 'string'
+              )
+                return false;
+            if (
+              r.phase === 'review' &&
+              (!Number.isFinite(r.net) ||
+                !Number.isFinite(r.running) ||
+                !Number.isFinite(r.trueCount) ||
+                !Number.isFinite(r.remaining) ||
+                !Number.isSafeInteger(r.correct))
+            )
+              return false;
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      const initialStats = {
+        rounds: 0,
+        graded: 0,
+        perfect: 0,
+        decisions: 0,
+        correct: 0,
+        wins: 0,
+        losses: 0,
+        pushes: 0,
+        timedRounds: 0,
+        playMsTotal: 0,
+        checkedRounds: 0,
+        checkMsTotal: 0,
+      };
+
+      function load() {
+        loadedFresh = false;
+        try {
+          const raw = localStorage.getItem(KEY);
+          if (raw) {
+            const x = migrate(JSON.parse(raw));
+            if (isValid(x)) return x;
+            storageOK = false;
+          }
+        } catch {
+          storageOK = false;
+        }
+        loadedFresh = true;
+        return initial();
+      }
+
+      function save() {
+        reconcileAnimationTiming();
+        try {
+          localStorage.setItem(KEY, JSON.stringify(s));
+          storageOK = true;
+        } catch {
+          storageOK = false;
+        }
+        updateSave();
+      }
+
+      function updateSave() {
+        const el = $('saveStatus');
+        el.classList.toggle('error', !storageOK);
+        $('saveText').textContent = storageOK
+          ? 'Progress saved locally'
+          : 'Storage unavailable — export backup';
+      }
+
+      // Round timing
+
+      function validTiming(t) {
+        return (
+          t &&
+          Number.isSafeInteger(t.playMs) &&
+          t.playMs >= 0 &&
+          Number.isSafeInteger(t.checkMs) &&
+          t.checkMs >= 0 &&
+          typeof t.checked === 'boolean' &&
+          typeof t.partial === 'boolean'
+        );
+      }
+
+      function timingStage() {
+        const r = s?.round;
+        if (!r?.timing || document.hidden || shuffleAnimation) return null;
+        return dealAnimation
+          ? 'play'
+          : r.phase === 'review'
+            ? r.timing.checked
+              ? null
+              : 'check'
+            : 'play';
+      }
+
+      function syncClock() {
+        const now = Date.now(),
+          r = s?.round;
+        if (clockRound === r && r?.timing && clockStage) {
+          const dt = Math.max(0, now - clockStarted);
+          if (clockStage === 'play') r.timing.playMs += dt;
+          else if (clockStage === 'check') r.timing.checkMs += dt;
+        }
+        clockRound = r;
+        clockStage = timingStage();
+        clockStarted = now;
+      }
+
+      function duration(ms) {
+        if (!Number.isFinite(ms) || ms < 0) return '—';
+        const sec = ms / 1000;
+        return sec < 60
+          ? sec.toFixed(1) + 's'
+          : Math.floor(sec / 60) + 'm ' + (sec % 60).toFixed(1) + 's';
+      }
+
+      function formatTimed(ms, partial) {
+        return duration(ms) + (partial && Number.isFinite(ms) ? ' (partial)' : '');
+      }
+
+      function updateTimer() {
+        if (shuffleAnimation) {
+          $('roundTimer').textContent = 'Round timer paused · shuffling';
+          return;
+        }
+        const r = s?.round;
+        const label = r?.phase === 'review' && !dealAnimation ? 'Round time' : 'Play time';
+        $('roundTimer').textContent = label + ' ' + formatTimed(r?.timing?.playMs, r?.timing?.partial);
+      }
+
+      function recordCountCheck() {
+        const r = s?.round;
+        if (!r?.timing || r.phase !== 'review' || r.timing.checked) return;
+        syncClock();
+        r.timing.checked = true;
+        const ms = r.timing.playMs + r.timing.checkMs;
+        const h = s.history.find((x) => x.round === s.stats.rounds);
+        if (h) {
+          h.toReviewMs = ms;
+          h.timingPartial = r.timing.partial;
+        }
+        if (!r.timing.partial) {
+          s.stats.checkedRounds++;
+          s.stats.checkMsTotal += ms;
+        }
+        syncClock();
+        save();
+      }
+
+      function clockTick() {
+        syncClock();
+        updateTimer();
+        if (clockStage && Date.now() - lastClockSave >= 5000) {
+          save();
+          lastClockSave = Date.now();
+        }
+      }
+
+      // Legal moves and basic strategy
+
+      function available(r, h) {
+        if (!h || h.status !== 'playing') return [];
+        let a = ['H', 'S'];
+        const two = h.cards.length === 2,
+          rules = r.rules;
+        if (doubleAllowed(h, rules) && s.bank >= h.stake) a.push('D');
+        if (
+          two &&
+          pair(h.cards) &&
+          r.hands.length < rules.maxHands &&
+          s.bank >= h.stake &&
+          !(h.split && value(h.cards[0]) === 11)
+        )
+          a.push('P');
+        if (rules.surrender && two && !h.split && h.actions === 0 && r.hands.length === 1) a.push('R');
+        return a;
+      }
+
+      function advice(cards, u, legal, rules = DEFAULT_RULES) {
+        const t = total(cards),
+          n = t.n,
+          p = pair(cards) ? value(cards[0]) : 0,
+          has = (a) => legal.includes(a),
+          dealer = rankLabel(u),
+          h17 = rules.soft17 === 'H17',
+          das = rules.das && rules.double !== 'none';
+        if (
+          has('R') &&
+          ((h17 && p === 8 && u === 11) ||
+            (!t.soft &&
+              (p !== 8 || !has('P')) &&
+              ((h17 && n === 17 && u === 11) ||
+                (n === 16 && u >= 9) ||
+                (n === 15 && (u === 10 || (h17 && u === 11))))))
+        )
+          return { best: 'R', reason: 'Late surrender takes priority for this matchup.' };
+        if (
+          has('P') &&
+          (p === 11 ||
+            p === 8 ||
+            (p === 9 && (u <= 6 || u === 8 || u === 9)) ||
+            (p === 7 && u <= 7) ||
+            (p === 6 && u <= 6 && (das || u >= 3)) ||
+            (p === 4 && das && (u === 5 || u === 6)) ||
+            ((p === 2 || p === 3) && u <= 7 && (das || u >= 4)))
+        )
+          return {
+            best: 'P',
+            reason: 'Split this pair under the selected ' + (das ? 'DAS' : 'no-DAS') + ' rule.',
+          };
+        function dbl(fallback) {
+          return has('D')
+            ? { best: 'D', reason: 'The chart calls for doubling this total against ' + dealer + '.' }
+            : {
+                best: fallback,
+                reason:
+                  'Doubling is unavailable; ' +
+                  ACTIONS[fallback].toLowerCase() +
+                  ' is the chart fallback.',
+              };
+        }
+        if (t.soft) {
+          if (n >= 20) return { best: 'S', reason: 'Stand on soft ' + n + '.' };
+          if (n === 19)
+            return h17 && u === 6
+              ? dbl('S')
+              : { best: 'S', reason: 'Stand on soft 19 under ' + rules.soft17 + '.' };
+          if (n === 18) {
+            if (u <= 6 && (h17 || u >= 3)) return dbl('S');
+            return u <= 8
+              ? {
+                  best: 'S',
+                  reason: 'Stand on soft 18 under ' + rules.soft17 + ' against ' + dealer + '.',
+                }
+              : { best: 'H', reason: 'Soft 18 hits against 9, 10 or ace.' };
+          }
+          let d =
+            n === 17
+              ? u >= 3 && u <= 6
+              : n >= 15
+                ? u >= 4 && u <= 6
+                : n >= 13
+                  ? u >= 5 && u <= 6
+                  : false;
+          return d ? dbl('H') : { best: 'H', reason: 'Hit this soft total against ' + dealer + '.' };
+        }
+        if (n >= 17)
+          return {
+            best: 'S',
+            reason: 'Hard 17 or higher stands unless a late-surrender exception applies.',
+          };
+        if (n >= 13)
+          return u <= 6
+            ? { best: 'S', reason: 'Hard 13–16 stands against dealer 2–6.' }
+            : {
+                best: 'H',
+                reason: 'Hit hard 13–16 against a strong dealer upcard unless surrender is available.',
+              };
+        if (n === 12)
+          return u >= 4 && u <= 6
+            ? { best: 'S', reason: 'Hard 12 stands against 4–6.' }
+            : { best: 'H', reason: 'Hard 12 hits outside 4–6.' };
+        if ((n === 11 && (h17 || u !== 11)) || (n === 10 && u <= 9) || (n === 9 && u >= 3 && u <= 6))
+          return dbl('H');
+        return { best: 'H', reason: 'Hit this hard total against ' + dealer + '.' };
+      }
+
+      // Dealing, player actions and settlement
+
+      function hand(cards, stake, split = false, aces = false) {
+        return { cards, stake, split, aces, status: 'playing', actions: 0, result: '', profit: 0 };
+      }
+
+      function deal(bet) {
+        if (s.round && s.round.phase !== 'review') return;
+        if (!Number.isInteger(bet) || bet < s.minBet || bet > s.bank) {
+          notice(
+            'Enter a whole-dollar bet of at least ' +
+              money(s.minBet) +
+              ', within your available bankroll.',
+          );
+          return;
+        }
+        closeReview();
+        if (shuffleDue()) {
+          reshuffle();
+          if (beginShuffleAnimation('cut', () => perform(() => deal(bet)))) return;
+        }
+        s.bet = bet;
+        let before = s.bank,
+          countBefore = s.running;
+        const betTC = s.shoe.length ? countBefore / (s.shoe.length / 52) : 0,
+          betUnits = practiceUnits(betTC),
+          betEvaluation = {
+            trueCount: betTC,
+            running: countBefore,
+            min: s.minBet,
+            units: betUnits,
+            target: betUnits * s.minBet,
+          };
+        s.bank = cents(s.bank - bet);
+        const p1 = draw(),
+          d1 = draw(),
+          p2 = draw(),
+          d2 = draw(false);
+        const r = (s.round = {
+          phase: 'player',
+          timing: { playMs: 0, checkMs: 0, checked: false, partial: false },
+          betEvaluation,
+          rules: { ...s.rules },
+          dealer: [d1, d2],
+          hands: [hand([p1, p2], bet)],
+          active: 0,
+          decisions: [],
+          bankBefore: before,
+          countBefore,
+          bet,
+          insurance: 0,
+          peeked: false,
+          holeShown: false,
+          net: 0,
+          shoeNo: s.shoeNo,
+        });
+        syncClock();
+        if (
+          r.rules.insurance &&
+          value(d1) === 11 &&
+          (s.bank >= bet / 2 || (natural(r.hands[0]) && r.rules.payout === '3:2'))
+        ) {
+          r.phase = 'insurance';
+          return;
+        }
+        afterPeek();
+      }
+
+      function afterPeek() {
+        const r = s.round;
+        if (!r || r.phase === 'review') return;
+        r.peeked = true;
+        const dbj = r.dealer.length === 2 && total(r.dealer).n === 21,
+          pbj = natural(r.hands[0]);
+        if (dbj || pbj) {
+          r.automaticEnd = dbj
+            ? 'Dealer blackjack'
+            : r.evenMoney
+              ? 'Even money accepted'
+              : 'Player blackjack';
+          r.hands[0].status = 'stood';
+          settle();
+          return;
+        }
+        r.active = 0;
+        r.hands[0].status = 'playing';
+        r.phase = 'player';
+        r.holeShown = false;
+      }
+
+      function insurance(take) {
+        const r = s.round;
+        if (r?.phase !== 'insurance') return;
+        const ev = natural(r.hands[0]) && r.rules.payout === '3:2';
+        if (take && !ev && s.bank < r.bet / 2) return;
+        r.decisions.push({
+          label: ev ? 'Even money offer' : 'Insurance offer',
+          chosen: take ? 'I' : 'N',
+          best: 'N',
+          reason: 'The basic strategy chart declines insurance and even money.',
+          even: ev,
+        });
+        r.insuranceChoice = take ? 'accepted' : 'declined';
+        if (take) {
+          if (ev) r.evenMoney = true;
+          else {
+            r.insurance = r.bet / 2;
+            s.bank = cents(s.bank - r.insurance);
+          }
+        }
+        if (!take && r.rules.peekRule === 'deferDecline' && !natural(r.hands[0])) {
+          r.deferredPeek = true;
+          r.peeked = false;
+          r.active = 0;
+          r.hands[0].status = 'playing';
+          r.phase = 'player';
+          r.holeShown = false;
+          return;
+        }
+        afterPeek();
+      }
+
+      function activate() {
+        const r = s.round;
+        for (let i = r.active; i < r.hands.length; i++) {
+          const h = r.hands[i];
+          if (h.status !== 'playing') continue;
+          r.active = i;
+          if (h.cards.length === 1) h.cards.push(draw());
+          const n = total(h.cards).n;
+          if (h.aces || n === 21) {
+            h.status = 'stood';
+            continue;
+          }
+          return;
+        }
+        settle();
+      }
+
+      function play(a) {
+        const r = s.round,
+          h = current();
+        if (r?.phase !== 'player' || !h) return;
+        const legal = available(r, h);
+        if (!legal.includes(a)) return;
+        const { best, reason } = advice(h.cards, value(r.dealer[0]), legal, r.rules);
+        r.decisions.push({
+          label: cardText(h.cards) + ' vs ' + cardText([r.dealer[0]]),
+          chosen: a,
+          best,
+          reason,
+          legal: legal.slice(),
+        });
+        h.actions++;
+        if (a === 'H') {
+          h.cards.push(draw());
+          let n = total(h.cards).n;
+          if (n > 21) h.status = 'bust';
+          else if (n === 21) h.status = 'stood';
+          else return;
+        }
+        if (a === 'S') h.status = 'stood';
+        if (a === 'R') h.status = 'surrender';
+        if (a === 'D') {
+          s.bank = cents(s.bank - h.stake);
+          h.stake *= 2;
+          h.cards.push(draw());
+          h.status = total(h.cards).n > 21 ? 'bust' : 'stood';
+        }
+        if (a === 'P') {
+          s.bank = cents(s.bank - h.stake);
+          const [c1, c2] = h.cards,
+            aces = value(c1) === 11;
+          const left = hand([c1], h.stake, true, aces),
+            right = hand([c2], h.stake, true, aces);
+          r.hands.splice(r.active, 1, left, right);
+          activate();
+          return;
+        }
+        r.active++;
+        activate();
+      }
+
+      function settle() {
+        const r = s.round;
+        if (r.phase === 'review') return;
+        r.holeShown = true;
+        r.peeked = true;
+        s.running += hiLo(r.dealer[1]);
+        const dbj = total(r.dealer).n === 21,
+          anyLive = r.hands.some((h) => h.status !== 'bust' && h.status !== 'surrender' && !natural(h));
+        if (!dbj && anyLive) {
+          let d = total(r.dealer);
+          while (d.n < 17 || (d.n === 17 && d.soft && r.rules.soft17 === 'H17')) {
+            r.dealer.push(draw());
+            d = total(r.dealer);
+          }
+        }
+        const d = total(r.dealer).n;
+        for (const [idx, h] of r.hands.entries()) {
+          let pay = 0,
+            n = total(h.cards).n;
+          if (dbj && r.deferredPeek) {
+            pay = h.stake - (idx === 0 ? r.bet : 0);
+            h.result = idx === 0 ? 'Dealer blackjack · original bet lost' : 'Extra wager returned';
+          } else if (r.evenMoney && natural(h)) {
+            pay = h.stake * 2;
+            h.result = 'Even money';
+          } else if (h.status === 'surrender') {
+            pay = h.stake / 2;
+            h.result = 'Surrender';
+          } else if (h.status === 'bust' || n > 21) {
+            h.result = 'Bust';
+          } else if (dbj) {
+            if (natural(h)) {
+              pay = h.stake;
+              h.result = 'Push';
+            } else h.result = 'Dealer blackjack';
+          } else if (natural(h)) {
+            pay = h.stake * (r.rules.payout === '3:2' ? 2.5 : r.rules.payout === '6:5' ? 2.2 : 2);
+            h.result = 'Blackjack';
+          } else if (d > 21 || n > d) {
+            pay = h.stake * 2;
+            h.result = 'Win';
+          } else if (n === d) {
+            pay = h.stake;
+            h.result = 'Push';
+          } else h.result = 'Loss';
+          h.profit = cents(pay - h.stake);
+          s.bank = cents(s.bank + pay);
+          h.status = 'done';
+        }
+        if (r.insurance && dbj) s.bank = cents(s.bank + r.insurance * 3);
+        r.insuranceNet = r.insurance ? (dbj ? r.insurance * 2 : -r.insurance) : 0;
+        r.net = cents(s.bank - r.bankBefore);
+        syncClock();
+        r.phase = 'review';
+        syncClock();
+        closeReview();
+        r.active = -1;
+        r.running = s.running;
+        r.countDelta = r.running - r.countBefore;
+        r.remaining = s.shoe.length / 52;
+        r.trueCount = r.remaining ? r.running / r.remaining : 0;
+        r.dealerStopped = !dbj && !anyLive && d < 17;
+        const count = r.decisions.length,
+          correct = r.decisions.filter((x) => x.chosen === x.best).length;
+        r.correct = correct;
+        s.stats.rounds++;
+        if (r.timing && !r.timing.partial) {
+          s.stats.timedRounds++;
+          s.stats.playMsTotal += r.timing.playMs;
+        }
+        if (count) {
+          s.stats.graded++;
+          s.stats.decisions += count;
+          s.stats.correct += correct;
+          if (correct === count) s.stats.perfect++;
+        }
+        if (r.net > 0) s.stats.wins++;
+        else if (r.net < 0) s.stats.losses++;
+        else s.stats.pushes++;
+        s.history.unshift({
+          round: s.stats.rounds,
+          bet: r.bet,
+          betEvaluation: r.betEvaluation ? clone(r.betEvaluation) : null,
+          playMs: r.timing?.playMs ?? null,
+          toReviewMs: null,
+          timingPartial: r.timing?.partial ?? false,
+          hand: r.hands.map((h) => cardText(h.cards)).join(' / '),
+          dealer: cardText(r.dealer),
+          net: r.net,
+          total: count,
+          correct,
+          running: r.running,
+          trueCount: r.trueCount,
+          shoe: r.shoeNo,
+        });
+        s.history = s.history.slice(0, 100);
+        if (correct < count) {
+          s.missed.unshift(makeMissed(s.history[0], s.sessionNo, r, s.decks));
+          s.missed = s.missed.slice(0, MISSED_LIMIT);
+        }
+      }
+
+      function perform(fn) {
+        if (dealAnimation || shuffleAnimation) return;
+        syncClock();
+        const prior = s.round,
+          backup = clone(s);
+        try {
+          fn();
+          syncClock();
+          if (shuffleAnimation) {
+            save();
+            return;
+          }
+          const animated = beginDealAnimation(backup.round, s.round, prior !== s.round);
+          save();
+          if (!animated) render();
+        } catch (e) {
+          console.error(e);
+          abortDealAnimation();
+          s = backup;
+          if (e.message === 'Shoe exhausted') {
+            if (s.round && s.round.phase !== 'review') s.bank = s.round.bankBefore;
+            s.round = null;
+            reshuffle();
+            save();
+            render();
+            const ready = () => {
+              render();
+              notice(
+                'The shoe ran out mid-round. The round was voided, all wagers returned, and a new shoe shuffled.',
+              );
+            };
+            if (!beginShuffleAnimation('exhausted', ready)) ready();
+          } else {
+            syncClock();
+            save();
+            render();
+            notice('Could not complete the action. Your previous progress is intact.');
+          }
+        }
+      }
+
+      // Table display helpers
+
+      function notice(t) {
+        let el = $('controlNotice');
+        if (el) el.textContent = t;
+        else $('settingsNotice').textContent = t;
+      }
+
+      function cardHTML(c) {
+        return (
+          '<div class="card ' +
+          (c.s === '♥' || c.s === '♦' ? 'red' : '') +
+          '" aria-label="' +
+          esc(c.r + c.s) +
+          '"><b>' +
+          esc(c.r) +
+          '</b><span>' +
+          esc(c.s) +
+          '</span></div>'
+        );
+      }
+      const back = '<div class="card back" aria-label="Face-down dealer card">♠</div>',
+        slot = '<div class="placeholder" aria-hidden="true">♠</div>';
+
+      function actionButton(a, enabled) {
+        return (
+          '<button type="button" class="btn" data-act="' +
+          a +
+          '" ' +
+          (!enabled ? 'disabled' : '') +
+          '>' +
+          esc(ACTIONS[a]) +
+          '<kbd>' +
+          a +
+          '</kbd></button>'
+        );
+      }
+
+      function automaticBlackjackEnd(r) {
+        if (!r || r.phase !== 'review') return null;
+        const dj = r.dealer.length === 2 && total(r.dealer).n === 21,
+          pj = r.hands.some(natural);
+        if (dj && pj)
+          return {
+            title: r.evenMoney ? 'Even money paid' : 'Both have blackjack — push',
+            detail: r.evenMoney
+              ? 'You accepted even money; no player action is required.'
+              : 'The dealer and player both have a natural blackjack. No additional player action is allowed.',
+          };
+        if (dj)
+          return r.deferredPeek
+            ? {
+                title: 'Dealer blackjack — revealed after play',
+                detail:
+                  'Deferred-check practice: the original wager is lost, additional split or double wagers are returned, and late surrender is void against dealer blackjack.',
+              }
+            : {
+                title: 'Dealer blackjack — round over',
+                detail:
+                  'The dealer has an ace and a ten-value card. The peek ends the hand immediately; Hit, Stand and Double are not available.',
+              };
+        if (pj)
+          return {
+            title: r.evenMoney ? 'Even money paid' : 'Your blackjack — round over',
+            detail: r.evenMoney
+              ? 'You accepted even money. No additional player action is required.'
+              : 'Your first two cards make a natural blackjack. No additional player action is required.',
+          };
+        return null;
+      }
+
+      // Shuffle and deal animations
+
+      function dealingFrames(before, target, fresh, remaining) {
+        if (!target || (!fresh && !before)) return null;
+        const sum = (r) => r.dealer.length + r.hands.reduce((n, h) => n + h.cards.length, 0),
+          draws = Math.max(0, sum(target) - (fresh ? 0 : sum(before)));
+        const frame = {
+          dealer: fresh ? [] : before.dealer.slice(),
+          holeShown: fresh ? false : before.holeShown,
+          hands: target.hands.map((h) => ({ cards: [], stake: h.stake })),
+          remaining: remaining + draws,
+          label: 'Dealer is dealing',
+        };
+        const steps = [];
+        const add = (label, drawn = true) => {
+          if (drawn) frame.remaining--;
+          frame.label = label;
+          steps.push(clone(frame));
+        };
+        if (!fresh) {
+          const split = target.hands.length > before.hands.length,
+            idx = before.active;
+          target.hands.forEach((h, i) => {
+            let n;
+            if (split && (i === idx || i === idx + 1)) n = 1;
+            else {
+              const priorIndex = split && i > idx + 1 ? i - 1 : i;
+              n = before.hands[priorIndex]?.cards.length || 0;
+            }
+            frame.hands[i].cards = h.cards.slice(0, n);
+          });
+        }
+        const base = clone(frame);
+        if (fresh) {
+          const h = target.hands[0];
+          frame.hands[0].cards.push(h.cards[0]);
+          add('Your first card');
+          frame.dealer.push(target.dealer[0]);
+          add('Dealer upcard');
+          frame.hands[0].cards.push(h.cards[1]);
+          add('Your second card');
+          frame.dealer.push(target.dealer[1]);
+          add('Dealer hole card · face down');
+        } else {
+          target.hands.forEach((h, i) => {
+            while (frame.hands[i].cards.length < h.cards.length) {
+              frame.hands[i].cards.push(h.cards[frame.hands[i].cards.length]);
+              add(target.hands.length > 1 ? 'Card dealt to hand ' + (i + 1) : 'Your next card');
+            }
+          });
+        }
+        if (target.holeShown && !frame.holeShown) {
+          frame.holeShown = true;
+          add('Dealer reveals the hole card', false);
+        }
+        while (frame.dealer.length < target.dealer.length) {
+          frame.dealer.push(target.dealer[frame.dealer.length]);
+          add('Dealer draws a card');
+        }
+        return { base, steps };
+      }
+
+      function setAnimationLocks(on) {
+        for (const id of [
+          'applyRules',
+          'applyMinimum',
+          'newSession',
+          'shuffleNow',
+          'import',
+          'export',
+          'countingEnabled',
+        ])
+          $(id).disabled = on;
+      }
+
+      function renderShuffleFrame() {
+        const a = shuffleAnimation;
+        if (!a) return;
+        $('shuffleOverlay').hidden = false;
+        $('shuffleSub').textContent =
+          'Shoe ' + s.shoeNo + ' · ' + s.decks + ' deck' + (s.decks === 1 ? '' : 's');
+        $('shuffleWait').textContent =
+          a.reason === 'cut'
+            ? 'Cut card reached. Next hand will deal automatically.'
+            : a.reason === 'exhausted'
+              ? 'Shoe exhausted. All wagers returned.'
+              : 'Preparing a fresh shoe. Please wait.';
+        $('controls').innerHTML =
+          '<div class="dealing-status" role="status"><span class="dot"></span> Shuffling — dealing and play controls are temporarily paused.</div>';
+        $('tableMessage').textContent = 'Shuffling cards…';
+        $('tableSub').textContent = 'Preparing shoe ' + s.shoeNo;
+        $('shoeLabel').textContent = 'Shoe ' + s.shoeNo + ' · Shuffling';
+        $('shoeBar').style.width = '100%';
+        $('reviewBody').innerHTML =
+          '<p class="mini">Wait until the shuffle finishes to open the round review.</p>';
+        updateTimer();
+      }
+
+      function scheduleShuffle() {
+        if (!shuffleAnimation || document.hidden || shuffleTimeout !== null) return;
+        const a = shuffleAnimation;
+        shuffleTimeout = setTimeout(() => {
+          shuffleTimeout = null;
+          if (shuffleAnimation !== a || document.hidden) return;
+          finishShuffleAnimation();
+        }, SHUFFLE_MS);
+      }
+
+      function finishShuffleAnimation() {
+        const a = shuffleAnimation;
+        if (!a) return;
+        syncClock();
+        shuffleAnimation = null;
+        $('shuffleOverlay').hidden = true;
+        setAnimationLocks(false);
+        closeReview();
+        syncClock();
+        if (a.after) a.after();
+        else {
+          save();
+          render();
+        }
+      }
+
+      function beginShuffleAnimation(reason, after = null) {
+        if (typeof setTimeout !== 'function' || shuffleAnimation || dealAnimation) return false;
+        syncClock();
+        shuffleAnimation = { reason, after };
+        syncClock();
+        closeReview();
+        setAnimationLocks(true);
+        renderShuffleFrame();
+        renderHistory();
+        renderMissedArchive();
+        scheduleShuffle();
+        return true;
+      }
+
+      function renderAnimatedFrame() {
+        const a = dealAnimation;
+        if (!a) return;
+        const f = a.frame,
+          r = s.round;
+        $('tableRules').textContent =
+          s.decks +
+          ' deck' +
+          (s.decks === 1 ? '' : 's') +
+          ' · ' +
+          ruleLabel(r.rules) +
+          ' · Min ' +
+          money(s.minBet);
+        $('shoeLabel').textContent =
+          'Shoe ' +
+          s.shoeNo +
+          ' · ' +
+          (Math.max(0, f.remaining) / 52).toFixed(1) +
+          ' decks left' +
+          (f.remaining <= s.shoeProfile.cut ? ' · Cut reached' : '');
+        $('shoeBar').style.width = (100 * f.remaining) / (s.decks * 52) + '%';
+        $('dealerCards').innerHTML = f.dealer.length
+          ? f.dealer.map((c, i) => (i === 1 && !f.holeShown ? back : cardHTML(c))).join('')
+          : slot;
+        $('dealerTotal').textContent = f.dealer.length
+          ? f.holeShown
+            ? showTotal(f.dealer)
+            : 'Showing ' + f.dealer[0].r
+          : '';
+        $('playerHands').innerHTML = f.hands
+          .map(
+            (h, i) =>
+              '<div class="hand"><div class="hand-label">' +
+              (f.hands.length > 1 ? 'Hand ' + (i + 1) : 'Player') +
+              '</div><div class="cards">' +
+              (h.cards.length ? h.cards.map(cardHTML).join('') : slot) +
+              '</div><div class="hand-meta">' +
+              (h.cards.length ? esc(showTotal(h.cards)) + ' · ' : '') +
+              money(h.stake) +
+              '</div></div>',
+          )
+          .join('');
+        $('tableMessage').textContent = 'Dealing…';
+        $('tableSub').textContent = f.label;
+        $('bankroll').textContent = money(r.bankBefore);
+        $('cashMeta').textContent = 'Cards being dealt';
+        $('controls').innerHTML =
+          '<div class="dealing-status" role="status"><span class="dot"></span> Wait for the dealer to finish dealing.</div>';
+        $('reviewBody').innerHTML =
+          '<p class="mini">Wait until all cards are revealed to open the round review.</p>';
+        updateTimer();
+      }
+
+      function reconcileAnimationTiming() {
+        const r = s?.round;
+        if (!dealAnimation || r?.phase !== 'review' || !r.timing) return;
+        const h = s.history[0];
+        if (h?.round !== s.stats.rounds || !Number.isFinite(h.playMs)) return;
+        const delta = Math.max(0, r.timing.playMs - h.playMs);
+        h.playMs = r.timing.playMs;
+        if (!r.timing.partial) s.stats.playMsTotal += delta;
+      }
+
+      function abortDealAnimation() {
+        if (dealTimeout !== null && typeof clearTimeout === 'function') clearTimeout(dealTimeout);
+        dealTimeout = null;
+        if (dealAnimation) {
+          dealAnimation = null;
+          setAnimationLocks(false);
+        }
+      }
+
+      function finishDealAnimation() {
+        if (!dealAnimation) return;
+        syncClock();
+        reconcileAnimationTiming();
+        if (s.round?.phase === 'review' && s.round.timing && !s.round.timing.checked)
+          s.round.timing.checkMs = 0;
+        abortDealAnimation();
+        closeReview();
+        syncClock();
+        save();
+        render();
+      }
+
+      function scheduleDealFrame() {
+        if (!dealAnimation || document.hidden || dealTimeout !== null) return;
+        const a = dealAnimation,
+          delay = a.index >= a.steps.length ? Math.max(100, a.pace / 3) : a.pace;
+        dealTimeout = setTimeout(() => {
+          dealTimeout = null;
+          if (dealAnimation !== a || document.hidden) return;
+          if (a.index >= a.steps.length) {
+            finishDealAnimation();
+            return;
+          }
+          a.frame = a.steps[a.index++];
+          renderAnimatedFrame();
+          scheduleDealFrame();
+        }, delay);
+      }
+
+      function beginDealAnimation(before, target, fresh) {
+        if (!target || typeof setTimeout !== 'function' || Number(target.rules.dealPace) === 0)
+          return false;
+        if (!fresh && before?.phase === 'review') return false;
+        const seq = dealingFrames(before, target, fresh, s.shoe.length);
+        if (!seq || !seq.steps.length) return false;
+        dealAnimation = {
+          frame: seq.base,
+          steps: seq.steps,
+          index: 0,
+          pace: Number(target.rules.dealPace),
+        };
+        syncClock();
+        if (target.phase === 'review' && target.timing && !target.timing.checked)
+          target.timing.checkMs = 0;
+        closeReview();
+        setAnimationLocks(true);
+        renderAnimatedFrame();
+        scheduleDealFrame();
+        return true;
+      }
+
+      // Table and controls
+
+      function render() {
+        syncClock();
+        updateTimer();
+        renderCountingSettings();
+        renderRulePreview();
+        if (shuffleAnimation) {
+          renderShuffleFrame();
+          return;
+        }
+        $('shuffleOverlay').hidden = true;
+        if (dealAnimation) {
+          renderAnimatedFrame();
+          return;
+        }
+        const r = s.round,
+          live = r && r.phase !== 'review',
+          settled = live ? r.bankBefore : s.bank,
+          pn = cents(settled - s.start),
+          autoEnd = automaticBlackjackEnd(r);
+        $('bankroll').textContent = money(settled);
+        $('cashMeta').textContent = live
+          ? 'Available cash ' + money(s.bank)
+          : 'Starting balance ' + money(s.start);
+        $('pnl').textContent = signed(pn);
+        $('pnl').className = color(pn);
+        $('accuracy').textContent = s.stats.decisions
+          ? Math.round((100 * s.stats.correct) / s.stats.decisions) + '%'
+          : '—';
+        $('accuracyMeta').textContent =
+          s.stats.correct + ' / ' + s.stats.decisions + ' correct decisions';
+        $('perfect').textContent = s.stats.graded
+          ? Math.round((100 * s.stats.perfect) / s.stats.graded) + '%'
+          : '—';
+        $('perfectMeta').textContent = s.stats.perfect + ' / ' + s.stats.graded + ' graded rounds';
+        $('rounds').textContent = s.stats.rounds;
+        $('roundsMeta').textContent =
+          'W ' + s.stats.wins + ' · L ' + s.stats.losses + ' · P ' + s.stats.pushes;
+        $('tableRules').textContent =
+          s.decks +
+          ' deck' +
+          (s.decks === 1 ? '' : 's') +
+          ' · ' +
+          ruleLabel(live ? r.rules : s.rules) +
+          ' · Min ' +
+          money(s.minBet);
+        $('shoeLabel').textContent =
+          'Shoe ' +
+          s.shoeNo +
+          ' · ' +
+          (s.shoe.length / 52).toFixed(1) +
+          ' decks left' +
+          (shuffleDue() ? ' · Cut reached' : '');
+        $('shoeBar').style.width = (100 * s.shoe.length) / (s.decks * 52) + '%';
+        if (r) {
+          $('dealerCards').innerHTML = r.dealer
+            .map((c, i) => (i === 1 && !r.holeShown ? back : cardHTML(c)))
+            .join('');
+          $('dealerTotal').textContent = r.holeShown
+            ? (total(r.dealer).n > 21
+                ? 'Bust · '
+                : total(r.dealer).n === 21 && r.dealer.length === 2
+                  ? 'Blackjack · '
+                  : '') +
+              showTotal(r.dealer) +
+              (r.dealerStopped ? ' · No play needed' : '')
+            : 'Showing ' + r.dealer[0].r;
+          $('playerHands').innerHTML = r.hands
+            .map(
+              (h, i) =>
+                '<div class="hand ' +
+                (r.phase === 'player' && i === r.active ? 'active' : '') +
+                '"><div class="hand-label">' +
+                (r.hands.length > 1 ? 'Hand ' + (i + 1) : 'Player') +
+                (r.phase === 'player' && i === r.active ? ' · Playing' : '') +
+                '</div><div class="cards">' +
+                h.cards.map(cardHTML).join('') +
+                '</div><div class="hand-meta">' +
+                esc(showTotal(h.cards)) +
+                ' · ' +
+                money(h.stake) +
+                '</div>' +
+                (r.phase === 'review'
+                  ? '<div class="outcome ' +
+                    color(h.profit) +
+                    '">' +
+                    esc(h.result) +
+                    ' · ' +
+                    signed(h.profit) +
+                    '</div>'
+                  : h.status !== 'playing'
+                    ? '<div class="outcome">' +
+                      esc(
+                        h.status === 'bust'
+                          ? 'Bust'
+                          : h.status === 'surrender'
+                            ? 'Surrendered'
+                            : 'Stood',
+                      ) +
+                      '</div>'
+                    : '') +
+                '</div>',
+            )
+            .join('');
+          $('tableMessage').textContent =
+            r.phase === 'review'
+              ? autoEnd
+                ? autoEnd.title
+                : r.net > 0
+                  ? 'Round won'
+                  : r.net < 0
+                    ? 'Round lost'
+                    : 'Round pushed'
+              : r.phase === 'insurance'
+                ? 'Dealer shows an ace'
+                : r.deferredPeek
+                  ? 'Dealer check deferred — your turn'
+                  : r.insuranceChoice
+                    ? 'No dealer blackjack — your turn'
+                    : '';
+          $('tableSub').textContent =
+            r.phase === 'review'
+              ? (r.insuranceChoice ? 'Insurance offer ' + r.insuranceChoice + '. ' : '') +
+                signed(r.net) +
+                ' this round'
+              : r.phase === 'insurance'
+                ? 'Choose whether to take the side offer.'
+                : r.deferredPeek
+                  ? 'Insurance declined. Dealer blackjack is checked after all your decisions.'
+                  : r.insuranceChoice
+                    ? 'Insurance ' +
+                      r.insuranceChoice +
+                      '. Dealer does not have blackjack. Continue with Hit, Stand or any other available play.'
+                    : '';
+        } else {
+          $('dealerCards').innerHTML = slot + slot;
+          $('dealerTotal').textContent = '';
+          $('playerHands').innerHTML = '<div class="cards">' + slot + slot + '</div>';
+          $('tableMessage').textContent = 'Ready to deal';
+          $('tableSub').textContent = 'Set your wager to start the round.';
+        }
+        if (!live) {
+          $('controls').innerHTML =
+            (autoEnd
+              ? '<div class="control-note" style="margin:0 0 13px;color:var(--gold)" role="status">' +
+                esc(autoEnd.detail) +
+                '</div>'
+              : '') +
+            '<div class="deal-row"><div class="field"><label for="bet">Bet ($)</label><input id="bet" type="number" min="' +
+            s.minBet +
+            '" max="' +
+            Math.floor(s.bank) +
+            '" step="1" value="' +
+            Math.max(s.minBet, Math.min(s.bet, Math.floor(s.bank))) +
+            '" ' +
+            (s.bank < s.minBet ? 'disabled' : '') +
+            '></div><button class="btn primary" id="dealBtn" ' +
+            (s.bank < s.minBet ? 'disabled' : '') +
+            '>' +
+            (r ? 'Deal next round' : 'Deal cards') +
+            ' <kbd>D / Enter</kbd></button></div><div class="control-note">' +
+            (s.bank < s.minBet
+              ? 'Bankroll is below the table minimum of ' +
+                money(s.minBet) +
+                '. Lower the minimum or start a new session.'
+              : 'Table minimum ' +
+                money(s.minBet) +
+                ' · Choose your wager; review appears once all hands finish.') +
+            '</div><div id="controlNotice" role="status" class="notice"></div>';
+          if ($('dealBtn'))
+            $('dealBtn').onclick = () => {
+              const b = Number($('bet').value);
+              if (!Number.isInteger(b) || b < s.minBet || b > s.bank) {
+                notice(
+                  'Enter a whole-dollar bet of at least ' +
+                    money(s.minBet) +
+                    ', within your available balance.',
+                );
+                return;
+              }
+              perform(() => deal(b));
+            };
+          $('bet')?.addEventListener('change', () => {
+            let b = Number($('bet').value);
+            if (Number.isInteger(b) && b >= s.minBet && b <= s.bank) {
+              s.bet = b;
+              save();
+            }
+          });
+        } else if (r.phase === 'insurance') {
+          const ev = natural(r.hands[0]) && r.rules.payout === '3:2';
+          $('controls').innerHTML =
+            '<div class="control-title">' +
+            (ev ? 'Take even money?' : 'Take insurance?') +
+            '</div><div class="action-row" style="grid-template-columns:1fr 1fr"><button type="button" class="btn" id="insuranceYes" data-ins="yes">' +
+            (ev ? 'Take even money' : 'Take insurance · ' + money(r.bet / 2)) +
+            '</button><button type="button" class="btn" id="insuranceNo" data-ins="no">Decline</button></div><div class="control-note">' +
+            (r.rules.peekRule === 'deferDecline'
+              ? 'Practice rule: declining defers the dealer check until you finish playing; accepting uses the standard peek.'
+              : 'Dealer checks the hidden card after your choice. If either side has a natural blackjack the round ends; otherwise your Hit/Stand/Double options appear.') +
+            '</div><div class="notice" id="controlNotice"></div>';
+          $('insuranceYes').onclick = () => perform(() => insurance(true));
+          $('insuranceNo').onclick = () => perform(() => insurance(false));
+        } else {
+          let legal = available(r, current());
+          $('controls').innerHTML =
+            '<div class="control-title">Choose your play' +
+            (r.hands.length > 1 ? ' · Hand ' + (r.active + 1) : '') +
+            '</div><div class="action-row">' +
+            ['H', 'S', 'D', 'P', 'R'].map((a) => actionButton(a, legal.includes(a))).join('') +
+            '</div><div class="control-note">Feedback stays hidden until the round ends.' +
+            (s.bank < current().stake ? ' Insufficient available cash for new wagers.' : '') +
+            '</div><div id="controlNotice" role="status" class="notice"></div>';
+          $('controls')
+            .querySelectorAll('[data-act]')
+            .forEach((b) => (b.onclick = () => perform(() => play(b.dataset.act))));
+        }
+        $('activeRules').textContent = ruleDescription(s.rules);
+        $('shoeRules').textContent = shoeDescription();
+        $('shuffleNow').disabled = !!live;
+        renderReview();
+        renderHistory();
+        renderMissedArchive();
+        updateSave();
+      }
+
+      // Round review
+
+      function closeReview() {
+        $('reviewDetails').open = false;
+        $('reviewToggle').textContent = 'Show round review (R)';
+      }
+
+      function actionName(d, a) {
+        if (d.even) return a === 'I' ? 'Take even money' : 'Decline even money';
+        return ACTIONS[a] || '?';
+      }
+
+      function betSizingHTML(r) {
+        const e = r.betEvaluation;
+        if (!e)
+          return '<div class="mini bet-label">Bet sizing not available for this older round.</div>';
+        const match = r.bet === e.target,
+          affordable = e.target <= r.bankBefore,
+          verdict = match
+            ? 'Matches practice ramp'
+            : !affordable
+              ? 'Target exceeds virtual bankroll'
+              : r.bet < e.target
+                ? 'Below practice ramp'
+                : 'Above practice ramp';
+        return (
+          '<div class="bet-assessment"><div class="mini">Your bet this round</div><strong class="' +
+          (match ? 'positive' : affordable ? 'negative' : '') +
+          '">' +
+          esc(verdict) +
+          '</strong><div class="bet-compare"><div><small>Actual</small><b>' +
+          money(r.bet) +
+          '</b></div><div><small>Ramp target</small><b>' +
+          money(e.target) +
+          '</b></div></div><div class="count-tip">Before the deal: TC ' +
+          fmtCount(Number(e.trueCount.toFixed(2))) +
+          ' · ' +
+          e.units +
+          ' × ' +
+          money(e.min) +
+          ' table minimum. ' +
+          (!affordable
+            ? 'The target was not affordable; this is not counted as a bet-sizing mistake.'
+            : 'Compared with your chosen practice ramp, not a risk-adjusted wager.') +
+          '</div></div>'
+        );
+      }
+
+      function renderReview() {
+        if (shuffleAnimation) {
+          $('reviewBody').innerHTML =
+            '<p class="mini">Wait until the shuffle finishes to open the round review.</p>';
+          return;
+        }
+        if (dealAnimation) {
+          $('reviewBody').innerHTML =
+            '<p class="mini">Wait until all cards are revealed to open the round review.</p>';
+          return;
+        }
+        $('reviewToggle').textContent = $('reviewDetails').open
+          ? 'Hide round review (R)'
+          : 'Show round review (R)';
+        const r = s.round;
+        if (!r || r.phase !== 'review') {
+          $('reviewBody').innerHTML =
+            '<div class="empty"><b aria-hidden="true">♣</b>' +
+            (r
+              ? s.countingEnabled
+                ? 'Finish the round to reveal strategy feedback and the Hi-Lo count.'
+                : 'Finish the round to reveal strategy feedback.'
+              : 'Deal a round to see a breakdown of your decisions.') +
+            '</div>';
+          return;
+        }
+        if ($('reviewDetails').open) recordCountCheck();
+        const n = r.decisions.length,
+          c = r.correct,
+          perfect = n > 0 && c === n;
+        let html =
+          '<h3 class="review-section-title">Decision analysis</h3>' +
+          (automaticBlackjackEnd(r)
+            ? '<p class="mini">' + esc(automaticBlackjackEnd(r).detail) + '</p>'
+            : '') +
+          '<div class="verdict ' +
+          (!n ? 'neutral' : perfect ? '' : 'bad') +
+          '"><strong class="' +
+          (!n ? '' : perfect ? 'positive' : 'negative') +
+          '">' +
+          (!n
+            ? 'No decision required'
+            : perfect
+              ? 'Optimal play'
+              : 'Strategy mistake' + (n - c === 1 ? '' : 's')) +
+          '</strong>' +
+          (!n
+            ? 'This round had no player choice.'
+            : c + ' of ' + n + ' choices matched basic strategy.') +
+          '</div><div class="review-result">Round P&amp;L <b class="' +
+          color(r.net) +
+          '">' +
+          signed(r.net) +
+          '</b>' +
+          (r.insurance ? ' · Insurance ' + signed(r.insuranceNet) : '') +
+          '</div>';
+        html +=
+          '<div class="timing-row"><div class="timing-pill"><small>Round play time</small><strong>' +
+          formatTimed(r.timing?.playMs, r.timing?.partial) +
+          '</strong></div>' +
+          (s.countingEnabled
+            ? '<div class="timing-pill"><small>Time to first review</small><strong>' +
+              formatTimed(
+                r.timing?.checked ? r.timing.playMs + r.timing.checkMs : null,
+                r.timing?.partial,
+              ) +
+              '</strong></div>'
+            : '') +
+          '</div>';
+        html +=
+          '<div class="mini review-rule-note">' +
+          esc(ruleLabel(r.rules)) +
+          (r.deferredPeek ? ' · Deferred peek (practice)' : '') +
+          '</div>';
+        for (const [i, d] of r.decisions.entries()) {
+          const ok = d.chosen === d.best;
+          html +=
+            '<div class="decision"><div class="headline"><span class="check ' +
+            (!ok ? 'err' : '') +
+            '">' +
+            (ok ? '✓' : '×') +
+            '</span><b>' +
+            esc(d.label) +
+            '</b></div><div>You chose <b>' +
+            esc(actionName(d, d.chosen)) +
+            '</b>' +
+            (ok ? '' : ' · Correct: <b class="positive">' + esc(actionName(d, d.best)) + '</b>') +
+            '</div><p>' +
+            esc(d.reason) +
+            '</p></div>';
+        }
+        if (s.countingEnabled) {
+          const bet = practiceBet(r);
+          html +=
+            '<hr class="review-divider"><h3 class="review-section-title">Count &amp; suggested bet</h3><div class="count-grid"><div class="count-stat"><small>Hi-Lo running</small><strong>' +
+            fmtCount(r.running) +
+            '</strong></div><div class="count-stat"><small>True count</small><strong>' +
+            fmtCount(Number(r.trueCount.toFixed(1))) +
+            '</strong></div></div><div class="count-caption">Shoe ' +
+            r.shoeNo +
+            ' · ' +
+            r.remaining.toFixed(2) +
+            ' decks remaining · Round change: ' +
+            fmtCount(r.countDelta ?? 0) +
+            ' · includes revealed dealer hole card</div><div class="count-tip">Hi-Lo: 2–6 = +1, 7–9 = 0, 10–A = −1. True count = running count ÷ decks remaining.</div>';
+          html += edgeReviewHTML(r, bet);
+          html += betSizingHTML(r);
+          html +=
+            '<div class="mini bet-label">Suggested practice bet for next round · 1–8 unit spread</div><div style="font-size:24px;font-weight:700;color:var(--mint);margin:3px 0">' +
+            money(bet.amount) +
+            ' <span style="font-size:13px;color:var(--muted)">(' +
+            bet.units +
+            ' × ' +
+            money(s.minBet) +
+            ')</span></div><div class="count-tip">' +
+            (bet.due
+              ? 'Cut reached: next round starts a new shoe, so use 1 unit.'
+              : bet.same
+                ? 'Based on unrounded true count ' + fmtCount(Number(bet.tc.toFixed(2))) + '.'
+                : 'New shoe already shuffled; using its count.') +
+            ' ' +
+            (bet.amount > s.bank ? 'Suggested wager exceeds available virtual funds.' : '') +
+            '</div><div class="count-tip" style="margin:5px 0 11px">Ramp: TC below +1 = 1u; +1 = 2u; +2 = 4u; +3 = 6u; +4 or higher = 8u. Practice ramp, not an optimal or risk-adjusted wager.</div>';
+        }
+        $('reviewBody').innerHTML = html;
+      }
+
+      // Missed hands and history
+
+      function archivedRoundVisible(m) {
+        return !(
+          m.session === s.sessionNo &&
+          m.round === s.stats.rounds &&
+          s.round?.phase === 'review' &&
+          !$('reviewDetails').open
+        );
+      }
+
+      function missedMark(id) {
+        const m = s.missed.find((x) => missedID(x) === id);
+        if (!m) return;
+        m.reviewed = !m.reviewed;
+        selectedMissed = id;
+        save();
+        renderMissedArchive();
+      }
+
+      function missedBody(m) {
+        let h =
+          '<div class="missed-meta">Final player cards: ' +
+          esc(m.hand) +
+          ' · Dealer: ' +
+          esc(m.dealer) +
+          ' · P&amp;L <strong class="' +
+          color(m.net) +
+          '">' +
+          signed(m.net) +
+          '</strong></div>';
+        if (m.rules) h += '<div class="mini">' + esc(m.rules) + '</div>';
+        if (m.decisions) {
+          for (const d of m.decisions) {
+            const ok = d.chosen === d.best;
+            h +=
+              '<div class="decision"><div class="headline"><span class="check ' +
+              (!ok ? 'err' : '') +
+              '">' +
+              (ok ? '✓' : '×') +
+              '</span><b>' +
+              esc(d.label) +
+              '</b></div><div>You chose <b>' +
+              esc(actionName(d, d.chosen)) +
+              '</b>' +
+              (ok ? '' : ' · Correct: <b class="positive">' + esc(actionName(d, d.best)) + '</b>') +
+              '</div><p>' +
+              esc(d.reason) +
+              '</p></div>';
+          }
+        } else {
+          h +=
+            '<p class="mini">This round was played before detailed missed-hand history was added. Its final cards and decision score were saved, but the original moves and explanations cannot be recovered.</p>';
+        }
+        h +=
+          '<div class="missed-head"><span class="mini">' +
+          (m.reviewed ? 'Reviewed' : 'Not yet reviewed') +
+          '</span><button type="button" class="btn ghost small" data-mark-missed="' +
+          missedID(m) +
+          '">' +
+          (m.reviewed ? 'Mark unreviewed' : 'Mark reviewed') +
+          '</button></div>';
+        return h;
+      }
+
+      function renderMissedArchive() {
+        if (dealAnimation) return;
+        const panel = $('missedDetails');
+        if (!panel.open) {
+          $('missedList').innerHTML = '';
+          return;
+        }
+        const visible = s.missed.filter(archivedRoundVisible),
+          filter = $('missedFilter').value || 'all',
+          filtered = visible.filter(
+            (m) => filter === 'all' || (filter === 'pending' ? !m.reviewed : m.reviewed),
+          );
+        const pending = visible.filter((m) => !m.reviewed).length,
+          pages = Math.max(1, Math.ceil(filtered.length / MISSED_PAGE_SIZE));
+        missedPage = Math.min(Math.max(0, missedPage), pages - 1);
+        const page = filtered.slice(missedPage * MISSED_PAGE_SIZE, (missedPage + 1) * MISSED_PAGE_SIZE);
+        let h =
+          '<p class="archive-summary">' +
+          visible.length +
+          ' missed round' +
+          (visible.length === 1 ? '' : 's') +
+          ' · ' +
+          pending +
+          ' unreviewed · up to ' +
+          MISSED_LIMIT +
+          ' saved</p>';
+        if (!filtered.length)
+          h +=
+            '<p class="mini">' +
+            (visible.length ? 'No rounds match this filter.' : 'No visible missed hands yet.') +
+            '</p>';
+        else
+          h +=
+            '<div class="missed-list">' +
+            page
+              .map(
+                (m) =>
+                  '<details class="missed-entry" data-missed-id="' +
+                  missedID(m) +
+                  '" ' +
+                  (selectedMissed === missedID(m) ? 'open' : '') +
+                  '><summary><span>Session ' +
+                  m.session +
+                  ' · Round #' +
+                  m.round +
+                  '</span> · ' +
+                  (m.total - m.correct) +
+                  ' missed <span class="archive-state">' +
+                  (m.reviewed ? 'Reviewed' : 'Unreviewed') +
+                  '</span></summary>' +
+                  missedBody(m) +
+                  '</details>',
+              )
+              .join('') +
+            '</div>';
+        if (pages > 1)
+          h +=
+            '<div class="missed-head"><button type="button" class="btn ghost small" data-archive-page="prev" ' +
+            (missedPage === 0 ? 'disabled' : '') +
+            '>Previous</button><span class="mini">Page ' +
+            (missedPage + 1) +
+            ' of ' +
+            pages +
+            '</span><button type="button" class="btn ghost small" data-archive-page="next" ' +
+            (missedPage === pages - 1 ? 'disabled' : '') +
+            '>Next</button></div>';
+        h +=
+          '<p class="mini timing-note">Latest round feedback stays hidden until you open its review or deal the next hand.</p>';
+        $('missedList').innerHTML = h;
+      }
+
+      function openMissed(id) {
+        if (!s.missed.some((m) => missedID(m) === id && archivedRoundVisible(m))) return;
+        selectedMissed = id;
+        $('missedFilter').value = 'all';
+        missedPage = Math.floor(
+          s.missed.filter(archivedRoundVisible).findIndex((m) => missedID(m) === id) / MISSED_PAGE_SIZE,
+        );
+        $('missedDetails').open = true;
+        renderMissedArchive();
+        $('missedArchive').scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function historyBetCell(h, hidden) {
+        if (hidden) return '<td class="history-bet">Hidden</td>';
+        const actual = Number.isFinite(h.bet) && h.bet > 0 ? h.bet : null,
+          target = h.betEvaluation?.target;
+        const actualText = actual === null ? '—' : money(actual);
+        if (!Number.isFinite(target) || actual === null)
+          return (
+            '<td class="history-bet" title="Bet comparison unavailable for this older round">' +
+            (Number.isFinite(target) ? money(target) : '—') +
+            ' / ' +
+            actualText +
+            '</td>'
+          );
+        const match = actual === target,
+          label = match
+            ? 'Matches practice ramp'
+            : actual < target
+              ? 'Below practice ramp'
+              : 'Above practice ramp';
+        return (
+          '<td class="history-bet ' +
+          (match ? 'positive' : 'negative') +
+          '" title="' +
+          label +
+          '" aria-label="Optimal bet ' +
+          money(target) +
+          ', actual bet ' +
+          actualText +
+          '. ' +
+          label +
+          '">' +
+          money(target) +
+          ' / ' +
+          actualText +
+          '</td>'
+        );
+      }
+
+      function renderHistory() {
+        if (dealAnimation) return;
+        $('timingSummary').textContent =
+          'Avg play ' +
+          (s.stats.timedRounds ? duration(s.stats.playMsTotal / s.stats.timedRounds) : '—') +
+          (s.countingEnabled
+            ? ' · Avg to review ' +
+              (s.stats.checkedRounds ? duration(s.stats.checkMsTotal / s.stats.checkedRounds) : '—')
+            : '');
+        if (!s.history.length) {
+          $('history').innerHTML = '<p class="mini">Completed rounds appear here.</p>';
+          return;
+        }
+        const revealed = $('reviewDetails').open,
+          counting = s.countingEnabled;
+        $('history').innerHTML =
+          '<div class="history-scroll"><table' +
+          (counting ? '' : ' class="no-count-columns"') +
+          '><thead><tr><th>Round</th><th>Player cards</th><th>Decision grade</th>' +
+          (counting ? '<th>Optimal / actual bet</th><th>Running / true</th>' : '<th>Actual bet</th>') +
+          '<th>Play time</th>' +
+          (counting ? '<th>To review</th>' : '') +
+          '<th>P&amp;L</th></tr></thead><tbody>' +
+          s.history
+            .map((h) => {
+              const hidden = h.round === s.stats.rounds && !revealed;
+              return (
+                '<tr><td>#' +
+                esc(h.round) +
+                (!hidden &&
+                h.correct < h.total &&
+                s.missed.some((m) => m.session === s.sessionNo && m.round === h.round)
+                  ? '<button type="button" class="archive-link" data-review-missed="' +
+                    s.sessionNo +
+                    ':' +
+                    h.round +
+                    '">Review mistake</button>'
+                  : '') +
+                '</td><td title="Dealer: ' +
+                esc(h.dealer) +
+                '">' +
+                esc(h.hand) +
+                '</td><td class="' +
+                (!hidden && h.total ? (h.correct === h.total ? 'positive' : 'negative') : '') +
+                '">' +
+                (hidden ? 'Hidden' : h.total ? esc(h.correct + '/' + h.total) : '—') +
+                '</td>' +
+                (counting
+                  ? historyBetCell(h, hidden) +
+                    '<td>' +
+                    (hidden
+                      ? 'Hidden'
+                      : esc(fmtCount(h.running)) +
+                        ' / ' +
+                        esc(fmtCount(Number(Number(h.trueCount).toFixed(1))))) +
+                    '</td>'
+                  : '<td class="history-bet">' +
+                    (Number.isFinite(h.bet) && h.bet > 0 ? money(h.bet) : '—') +
+                    '</td>') +
+                '<td>' +
+                formatTimed(h.playMs, h.timingPartial) +
+                '</td>' +
+                (counting ? '<td>' + formatTimed(h.toReviewMs, h.timingPartial) + '</td>' : '') +
+                '<td class="' +
+                color(h.net) +
+                '">' +
+                signed(Number(h.net)) +
+                '</td></tr>'
+              );
+            })
+            .join('') +
+          '</tbody></table></div>';
+      }
+
+      // Settings and performance display
+
+      function readRules() {
+        return {
+          soft17: $('soft17').value,
+          payout: $('payout').value,
+          das: $('das').value === 'yes',
+          surrender: $('surrenderRule').value === 'yes',
+          double: $('doubleRule').value,
+          maxHands: Number($('maxHands').value),
+          insurance: $('insuranceRule').value === 'yes',
+          peekRule: $('peekRule').value,
+          penetration: $('penetration').value,
+          dealStyle: $('dealStyle').value,
+          dealPace: $('dealPace').value,
+          burn: $('burnRule').value,
+        };
+      }
+
+      function fillRules(r) {
+        $('soft17').value = r.soft17;
+        $('payout').value = r.payout;
+        $('das').value = r.das ? 'yes' : 'no';
+        $('surrenderRule').value = r.surrender ? 'yes' : 'no';
+        $('doubleRule').value = r.double;
+        $('maxHands').value = r.maxHands;
+        $('insuranceRule').value = r.insurance ? 'yes' : 'no';
+        $('peekRule').value = r.peekRule;
+        $('penetration').value = r.penetration;
+        $('dealStyle').value = r.dealStyle;
+        $('dealPace').value = r.dealPace;
+        $('burnRule').value = r.burn;
+      }
+
+      function renderRulePreview() {
+        const chosen = readRules(),
+          valid = validRules(chosen),
+          pending = valid && Object.keys(DEFAULT_RULES).some((k) => chosen[k] !== s.rules[k]),
+          rules = pending ? chosen : s.rules;
+        const previewEdge = estimatePlayerEdge(s.decks, rules),
+          appliedEdge = estimatePlayerEdge(s.decks, s.rules);
+        $('ruleDraftStatus').hidden = !pending;
+        $('rulesEdgeLabel').textContent =
+          'Rules-based edge · ' +
+          (pending ? 'preview' : 'next round') +
+          ' · ' +
+          s.decks +
+          ' deck' +
+          (s.decks === 1 ? '' : 's');
+        $('rulesEdge').textContent = edgeText(previewEdge);
+        $('rulesEdge').className = 'edge-rule-value ' + edgeColor(previewEdge);
+        $('appliedEdgeNote').hidden = !pending;
+        $('appliedEdgeNote').textContent = pending ? 'Currently applied: ' + edgeText(appliedEdge) : '';
+      }
+
+      function handleRuleDraftChange() {
+        $('ruleNotice').textContent = '';
+        renderRulePreview();
+      }
+
+      function handleRulesToggle() {
+        if (!$('ruleSettings').open) {
+          fillRules(s.rules);
+          $('ruleNotice').textContent = '';
+        }
+        renderRulePreview();
+      }
+
+      function renderCountingSettings() {
+        const enabled = s.countingEnabled;
+        $('countingEnabled').checked = enabled;
+        $('countingDescription').textContent = enabled
+          ? 'Show Hi-Lo counts, count-adjusted edge, practice bet targets and count-related timing in reviews and history.'
+          : 'Count feedback and count-related stats are hidden. Basic strategy and normal gameplay are unchanged. The shoe count and saved data are retained internally so you can turn counting back on anytime.';
+        for (const id of ['historyCountTiming', 'historyCountNote', 'edgeCountNote'])
+          $(id).hidden = !enabled;
+      }
+
+      function fillSettings() {
+        $('startAmount').value = s.start;
+        $('decks').value = s.decks;
+        $('minBet').value = s.minBet;
+        fillRules(s.rules);
+        $('ruleNotice').textContent = '';
+        renderRulePreview();
+      }
+
+      function setPerformanceVisibility(show) {
+        $('accuracyMetric').hidden = !show;
+        $('perfectMetric').hidden = !show;
+        $('sessionMetrics').classList.toggle('performance-hidden', !show);
+        $('performanceToggle').setAttribute('aria-pressed', String(show));
+        $('performanceToggle').textContent = show ? 'Hide performance stats' : 'Show performance stats';
+      }
+
+      // Keyboard shortcuts
+
+      function handleKeyboard(e) {
+        if (dealAnimation || shuffleAnimation) return;
+        if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+        const k = e.key.toUpperCase(),
+          focus = document.activeElement,
+          r = s.round,
+          between = !r || r.phase === 'review';
+        if (
+          focus?.isContentEditable ||
+          (['INPUT', 'SELECT', 'TEXTAREA'].includes(focus?.tagName) &&
+            !(between && focus.id === 'bet' && k === 'D'))
+        )
+          return;
+        if (r?.phase === 'insurance' && ['Y', 'N'].includes(k)) {
+          e.preventDefault();
+          perform(() => insurance(k === 'Y'));
+          return;
+        }
+        if (r?.phase === 'player' && available(r, current()).includes(k)) {
+          e.preventDefault();
+          perform(() => play(k));
+          return;
+        }
+        if (between && k === 'R') {
+          e.preventDefault();
+          $('reviewDetails').open = !$('reviewDetails').open;
+          renderReview();
+          renderHistory();
+          renderMissedArchive();
+          return;
+        }
+        if (
+          between &&
+          (k === 'D' || (k === 'ENTER' && !['BUTTON', 'SUMMARY', 'A'].includes(focus?.tagName))) &&
+          s.bank >= s.minBet
+        ) {
+          e.preventDefault();
+          $('dealBtn')?.click();
+        }
+      }
+
+      // Review and history events
+      $('missedDetails').addEventListener('toggle', renderMissedArchive);
+      $('missedFilter').onchange = () => {
+        selectedMissed = null;
+        missedPage = 0;
+        renderMissedArchive();
+      };
+      $('missedList').onclick = (e) => {
+        const page = e.target.closest?.('[data-archive-page]');
+        if (page) {
+          missedPage += page.dataset.archivePage === 'next' ? 1 : -1;
+          selectedMissed = null;
+          renderMissedArchive();
+          return;
+        }
+        const mark = e.target.closest?.('[data-mark-missed]');
+        if (mark) {
+          missedMark(mark.dataset.markMissed);
+          return;
+        }
+        const summary = e.target.closest?.('summary');
+        if (summary?.parentElement?.dataset?.missedId)
+          selectedMissed = summary.parentElement.open ? null : summary.parentElement.dataset.missedId;
+      };
+      $('history').onclick = (e) => {
+        const b = e.target.closest?.('[data-review-missed]');
+        if (b) openMissed(b.dataset.reviewMissed);
+      };
+      $('reviewDetails').addEventListener('toggle', () => {
+        renderReview();
+        renderHistory();
+        renderMissedArchive();
+      });
+
+      // Settings and session events
+      for (const id of [
+        'soft17',
+        'payout',
+        'das',
+        'surrenderRule',
+        'doubleRule',
+        'maxHands',
+        'insuranceRule',
+        'peekRule',
+        'penetration',
+        'dealStyle',
+        'dealPace',
+        'burnRule',
+      ])
+        $(id).addEventListener('change', handleRuleDraftChange);
+      $('ruleSettings').addEventListener('toggle', handleRulesToggle);
+      $('countingEnabled').addEventListener('change', () => {
+        s.countingEnabled = $('countingEnabled').checked === true;
+        save();
+        render();
+      });
+      $('applyRules').onclick = () => {
+        const rules = readRules();
+        if (!validRules(rules)) {
+          $('ruleNotice').textContent = 'Please choose valid table rules.';
+          return;
+        }
+        s.rules = rules;
+        save();
+        render();
+        $('ruleNotice').textContent =
+          'Rules saved. Gameplay rules and pace apply next round; cut card, dealing style and burn settings apply at the next shuffle.';
+      };
+      $('shuffleNow').onclick = () => {
+        if (dealAnimation || shuffleAnimation || (s.round && s.round.phase !== 'review')) return;
+        reshuffle();
+        save();
+        const ready = () => {
+          render();
+          $('ruleNotice').textContent = s.countingEnabled
+            ? 'New shoe shuffled. Count restarted; bankroll and statistics unchanged.'
+            : 'New shoe shuffled. Bankroll and statistics unchanged.';
+        };
+        if (!beginShuffleAnimation('manual', ready)) ready();
+      };
+      $('applyMinimum').onclick = () => {
+        const min = Number($('minBet').value);
+        if (!validMinimum(min)) {
+          $('settingsNotice').textContent = 'Choose a whole-dollar minimum bet from $1 to $1 billion.';
+          return;
+        }
+        s.minBet = min;
+        s.bet = Math.max(s.bet, min);
+        save();
+        render();
+        $('settingsNotice').textContent =
+          'Minimum bet set to ' + money(min) + ' for future rounds. Your progress is unchanged.';
+      };
+      $('newSession').onclick = () => {
+        const start = Number($('startAmount').value),
+          decks = Number($('decks').value),
+          min = Number($('minBet').value);
+        if (!validMinimum(min) || min > start) {
+          $('settingsNotice').textContent =
+            'Choose a valid whole-dollar minimum bet no greater than the starting bankroll.';
+          return;
+        }
+        if (!Number.isInteger(start) || start < 1 || start > 1000000000 || !DECKS.includes(decks)) {
+          $('settingsNotice').textContent =
+            'Choose a whole-dollar starting bankroll from $1 to $1 billion and a valid deck count.';
+          return;
+        }
+        if (
+          (s.stats.rounds || s.round) &&
+          !confirm(
+            'Start a new session? Your current game, recent history, and statistics will be reset. The missed-hand archive will be retained. Export a backup first if you want to keep everything.',
+          )
+        )
+          return;
+        const rules = readRules();
+        if (!validRules(rules)) {
+          $('settingsNotice').textContent = 'Choose valid table rules.';
+          return;
+        }
+        const oldArchive = s.missed,
+          nextSession = s.sessionNo + 1;
+        s = initial(start, decks, min, rules, s.countingEnabled);
+        s.missed = oldArchive;
+        s.sessionNo = nextSession;
+        selectedMissed = null;
+        missedPage = 0;
+        closeReview();
+        save();
+        fillSettings();
+        render();
+        $('settingsNotice').textContent = 'New session started.';
+        beginShuffleAnimation('session');
+      };
+
+      // Backup export and import
+      $('export').onclick = () => {
+        const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }),
+          url = URL.createObjectURL(blob),
+          a = document.createElement('a');
+        a.href = url;
+        a.download = 'blackjack-lab-progress.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        $('settingsNotice').textContent = 'Backup file prepared.';
+      };
+      $('import').onclick = () => $('importFile').click();
+      $('importFile').onchange = async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+          if (f.size > 8000000) throw Error('Backup too large');
+          const x = migrate(JSON.parse(await f.text()));
+          if (!isValid(x)) throw Error('Not a compatible Blackjack Lab backup');
+          if (!confirm('Restore this backup? It replaces current progress.')) return;
+          s = x;
+          closeReview();
+          save();
+          fillSettings();
+          render();
+          $('settingsNotice').textContent = 'Backup restored.';
+        } catch (err) {
+          $('settingsNotice').textContent = 'Could not import: ' + err.message;
+        } finally {
+          e.target.value = '';
+        }
+      };
+
+      // Display and keyboard events
+      $('performanceToggle').onclick = () => setPerformanceVisibility($('accuracyMetric').hidden);
+      document.addEventListener('keydown', handleKeyboard);
+
+      // Startup and page lifecycle
+      s = load();
+      closeReview();
+      setPerformanceVisibility(false);
+      fillSettings();
+      save();
+      render();
+      if (loadedFresh) beginShuffleAnimation('session');
+      document.addEventListener('visibilitychange', () => {
+        syncClock();
+        if (document.hidden) {
+          if (dealTimeout !== null) {
+            clearTimeout(dealTimeout);
+            dealTimeout = null;
+          }
+          if (shuffleTimeout !== null) {
+            clearTimeout(shuffleTimeout);
+            shuffleTimeout = null;
+          }
+        } else {
+          scheduleShuffle();
+          scheduleDealFrame();
+        }
+        save();
+        updateTimer();
+      });
+      if (typeof window !== 'undefined') {
+        window.addEventListener('pagehide', () => {
+          syncClock();
+          if (dealTimeout !== null) {
+            clearTimeout(dealTimeout);
+            dealTimeout = null;
+          }
+          if (shuffleTimeout !== null) {
+            clearTimeout(shuffleTimeout);
+            shuffleTimeout = null;
+          }
+          clockStage = null;
+          save();
+        });
+        window.addEventListener('pageshow', () => {
+          syncClock();
+          scheduleShuffle();
+          scheduleDealFrame();
+          updateTimer();
+        });
+      }
+      if (typeof setInterval === 'function') setInterval(clockTick, 250);
+    </script>
+  </body>
+</html>
