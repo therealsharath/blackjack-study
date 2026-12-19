@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Blackjack Lab — configurable simulator</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <!-- Session overview -->
+      <header class="top">
+        <div class="brand">
+          <span class="mark" aria-hidden="true">♠</span>
+          <div>
+            <h1>Blackjack Lab</h1>
+            <p>Blackjack basic strategy simulator · Virtual play</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button
+            class="btn ghost small"
+            id="performanceToggle"
+            type="button"
+            aria-pressed="false"
+            aria-controls="accuracyMetric perfectMetric"
+          >
+            Show performance stats
+          </button>
+          <div class="save" id="saveStatus" role="status">
+            <span class="dot"></span><span id="saveText">Loading progress…</span>
+          </div>
+        </div>
+      </header>
+      <section class="metrics performance-hidden" id="sessionMetrics" aria-label="Session statistics">
+        <div class="metric">
+          <label>Bankroll</label><strong id="bankroll">$600</strong
+          ><small id="cashMeta">Starting balance $600</small>
+        </div>
+        <div class="metric">
+          <label>Net P&amp;L</label><strong id="pnl">$0</strong><small>Settled rounds</small>
+        </div>
+        <div class="metric" id="accuracyMetric" hidden>
+          <label>Decision accuracy</label><strong id="accuracy">—</strong
+          ><small id="accuracyMeta">0 decisions</small>
+        </div>
+        <div class="metric" id="perfectMetric" hidden>
+          <label>Perfect rounds</label><strong id="perfect">—</strong
+          ><small id="perfectMeta">Graded rounds only</small>
+        </div>
+        <div class="metric">
+          <label>Rounds played</label><strong id="rounds">0</strong
+          ><small id="roundsMeta">W 0 · L 0 · P 0</small>
+        </div>
+      </section>
+      <div class="layout">
+        <div>
+          <!-- Playing table -->
+          <section class="box" aria-label="Blackjack table">
+            <div class="felt">
+              <div class="shuffle-overlay" id="shuffleOverlay" hidden role="status" aria-live="polite">
+                <div class="shuffle-content">
+                  <div class="shuffle-packets" aria-hidden="true">
+                    <span class="shuffle-packet left"></span><span class="shuffle-packet right"></span
+                    ><span class="shuffle-riffle"></span><span class="shuffle-riffle"></span
+                    ><span class="shuffle-riffle"></span>
+                  </div>
+                  <div class="shuffle-title">Shuffling cards…</div>
+                  <div class="shuffle-sub" id="shuffleSub">Preparing a new shoe</div>
+                  <div class="shuffle-indicator" aria-hidden="true"><i></i></div>
+                  <div class="shuffle-wait" id="shuffleWait">Please wait for the dealer.</div>
+                </div>
+              </div>
+              <div class="tabletop">
+                <div>
+                  <div id="tableRules">6 decks · H17</div>
+                  <div id="roundTimer" class="round-timer" aria-label="Round play time">Play time —</div>
+                </div>
+                <div>
+                  <span id="shoeLabel">Shoe 1</span>
+                  <div class="shoe-track" aria-hidden="true"><div id="shoeBar"></div></div>
+                </div>
+              </div>
+              <div class="dealer">
+                <div class="table-title">Dealer</div>
+                <div class="cards" id="dealerCards"></div>
+                <div class="total" id="dealerTotal"></div>
+              </div>
+              <div class="table-rule"></div>
+              <div class="table-title">Your hand</div>
+              <div class="player-row" id="playerHands"></div>
+              <div class="big-message" id="tableMessage"></div>
+              <div class="sub-message" id="tableSub"></div>
+            </div>
+            <div class="controls" id="controls"></div>
+          </section>
+
+          <!-- Missed hands and round history -->
+          <section class="box history" id="missedArchive">
+            <details class="settings-details" id="missedDetails">
+              <summary>Review missed hands</summary>
+              <div id="missedArchiveBody">
+                <div class="archive-toolbar">
+                  <label for="missedFilter" class="mini">Show</label
+                  ><select id="missedFilter">
+                    <option value="all">All missed rounds</option>
+                    <option value="pending">Not yet reviewed</option>
+                    <option value="reviewed">Reviewed</option>
+                  </select>
+                </div>
+                <div id="missedList"></div>
+              </div>
+            </details>
+          </section>
+          <section class="box history">
+            <div class="sectionhead">
+              <h2>Recent rounds</h2>
+              <small id="timingSummary">Up to 100 saved</small>
+            </div>
+            <div id="history"></div>
+            <p class="mini timing-note">
+              Play = deal to settlement.
+              <span id="historyCountTiming">To review = deal to first review reveal. </span>Timing pauses
+              when the tab is hidden; earlier untimed rounds show —.
+            </p>
+            <p class="mini timing-note" id="historyCountNote">
+              Optimal bet = pre-deal practice ramp target, not a risk-optimized wager. Green = exact
+              match; red = different amount. Older bets without recorded targets show —.
+            </p>
+          </section>
+        </div>
+        <aside class="right">
+          <!-- Round review -->
+          <section class="box panel" id="review">
+            <details class="settings-details" id="reviewDetails">
+              <summary id="reviewToggle">Show round review (R)</summary>
+              <div id="reviewBody" aria-live="polite"></div>
+            </details>
+          </section>
+
+          <!-- Session settings and backups -->
+          <section class="box panel">
+            <details class="settings-details" id="settingsDetails" open>
+              <summary>Session settings</summary>
+              <div class="settings-grid">
+                <div class="field">
+                  <label for="startAmount">Starting bankroll ($)</label
+                  ><input id="startAmount" type="number" min="1" max="1000000000" step="1" value="600" />
+                </div>
+                <div class="field">
+                  <label for="decks">Decks</label
+                  ><select id="decks">
+                    <option>1</option>
+                    <option>2</option>
+                    <option>3</option>
+                    <option>4</option>
+                    <option>5</option>
+                    <option selected>6</option>
+                    <option>7</option>
+                    <option>8</option>
+                  </select>
+                </div>
+                <div class="field" style="grid-column: 1/-1">
+                  <label for="minBet">Minimum bet ($)</label
+                  ><input id="minBet" type="number" min="1" max="1000000000" step="1" value="25" />
+                </div>
+              </div>
+              <div class="settings-actions">
+                <button id="applyMinimum" class="btn small">Apply minimum bet</button
+                ><button id="newSession" class="btn small">Start new session</button>
+              </div>
+              <div class="mini" style="margin-top: 8px">
+                Apply minimum bet to future rounds without resetting progress. Start new session applies
+                all settings and resets bankroll, shoe, and statistics.
+              </div>
+              <div class="split-line"></div>
+              <div class="settings-actions">
+                <button class="btn ghost small" id="export">Export backup</button
+                ><button class="btn ghost small" id="import">Import backup</button
+                ><input type="file" accept=".json,application/json" id="importFile" hidden />
+              </div>
+              <div class="mini" style="margin-top: 8px">
+                Progress is saved automatically in this browser. Back up before moving the file or
+                switching browsers.
+              </div>
+              <div class="notice" id="settingsNotice" role="status"></div>
+            </details>
+          </section>
+
+          <!-- Counting preferences -->
+          <section class="box panel">
+            <details class="settings-details" id="countingSettings" open>
+              <summary>Counting settings</summary>
+              <label class="counting-option" for="countingEnabled"
+                ><input id="countingEnabled" type="checkbox" checked />Enable card-counting
+                feedback</label
+              >
+              <p class="mini counting-description" id="countingDescription">
+                Show Hi-Lo counts, count-adjusted edge, practice bet targets and count-related timing in
+                reviews and history.
+              </p>
+            </details>
+          </section>
+
+          <!-- Table rules -->
+          <section class="box panel">
+            <details class="settings-details" id="ruleSettings" open>
+              <summary>Table rules</summary>
+              <div
+                id="ruleDraftStatus"
+                class="rule-draft-status"
+                role="status"
+                aria-live="polite"
+                hidden
+              >
+                <strong>Unapplied rule changes</strong
+                ><span
+                  >Preview only. Apply table rules to save, or collapse this section to discard
+                  changes.</span
+                >
+              </div>
+              <div class="edge-box">
+                <div class="mini" id="rulesEdgeLabel">Rules-based edge · next round</div>
+                <strong id="rulesEdge" class="edge-rule-value">—</strong>
+                <div class="edge-note" id="appliedEdgeNote" hidden></div>
+                <p class="edge-note">
+                  Fresh-shoe estimate assuming basic strategy, using the current number of decks.
+                  <span id="edgeCountNote"
+                    >Count-adjusted estimates are in the hidden round review. </span
+                  ><a
+                    href="https://wizardofodds.com/games/blackjack/composition-dependent-benefit/"
+                    target="_blank"
+                    rel="noopener"
+                    >Baseline data</a
+                  >
+                  ·
+                  <a
+                    href="https://wizardofodds.com/games/blackjack/rule-variations/"
+                    target="_blank"
+                    rel="noopener"
+                    >Rule adjustments</a
+                  >.
+                </p>
+              </div>
+              <div class="settings-grid">
+                <div class="field">
+                  <label for="soft17">Dealer on soft 17</label
+                  ><select id="soft17">
+                    <option value="H17">Hit (H17)</option>
+                    <option value="S17">Stand (S17)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="payout">Blackjack pays</label
+                  ><select id="payout">
+                    <option value="3:2">3:2</option>
+                    <option value="6:5">6:5</option>
+                    <option value="1:1">1:1</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="das">Double after split</label
+                  ><select id="das">
+                    <option value="yes">Allowed</option>
+                    <option value="no">Not allowed</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="surrenderRule">Late surrender</label
+                  ><select id="surrenderRule">
+                    <option value="yes">Allowed</option>
+                    <option value="no">Not allowed</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="doubleRule">Doubling</label
+                  ><select id="doubleRule">
+                    <option value="any">Any two cards</option>
+                    <option value="9-11">Hard 9–11</option>
+                    <option value="10-11">Hard 10–11</option>
+                    <option value="none">Not allowed</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="maxHands">Maximum split hands</label
+                  ><select id="maxHands">
+                    <option value="4">4 hands</option>
+                    <option value="3">3 hands</option>
+                    <option value="2">2 hands</option>
+                    <option value="1">No splitting</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="insuranceRule">Insurance</label
+                  ><select id="insuranceRule">
+                    <option value="yes">Offered</option>
+                    <option value="no">Not offered</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="peekRule">Dealer blackjack check</label
+                  ><select id="peekRule">
+                    <option value="standard">Standard Las Vegas peek</option>
+                    <option value="deferDecline">Defer after insurance decline (practice)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="penetration">Cut-card penetration</label
+                  ><select id="penetration">
+                    <option value="auto">Deck-based (Strip-style)</option>
+                    <option value="50">50%</option>
+                    <option value="60">60%</option>
+                    <option value="65">65%</option>
+                    <option value="70">70%</option>
+                    <option value="75">75%</option>
+                    <option value="80">80%</option>
+                    <option value="85">85%</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="dealPace">Dealer pace</label
+                  ><select id="dealPace">
+                    <option value="600" selected>Dealer pace · 0.6s/card</option>
+                    <option value="300">Fast · 0.3s/card</option>
+                    <option value="1000">Slow · 1s/card</option>
+                    <option value="0">Instant</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="dealStyle">Dealing style</label
+                  ><select id="dealStyle">
+                    <option value="auto">Deck-based (Strip-style)</option>
+                    <option value="shoe">Face-up shoe</option>
+                    <option value="pitch">Hand-dealt / pitch</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="burnRule">Burn at new shuffle</label
+                  ><select id="burnRule">
+                    <option value="hidden">One face-down card</option>
+                    <option value="visible">One exposed card</option>
+                    <option value="none">No burn card</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-actions">
+                <button class="btn small" id="applyRules">Apply table rules</button
+                ><button class="btn small ghost" id="shuffleNow">Shuffle now</button>
+              </div>
+              <div class="notice" id="ruleNotice" role="status"></div>
+              <div class="mini" style="margin-top: 8px">
+                Gameplay rules and dealer pace apply from the next round. Cut card, dealing style and
+                burn settings apply at the next shuffle. Shuffle now applies them immediately between
+                rounds.
+              </div>
+              <div class="split-line"></div>
+              <p class="rules" id="activeRules"></p>
+              <p class="rules" id="shoeRules" style="margin-top: 8px"></p>
+              <p class="rules" style="margin-top: 8px">
+                Strip-style presets are illustrative, not a particular casino’s rules. See
+                <a
+                  href="https://wizardofvegas.com/guides/blackjack-survey/"
+                  target="_blank"
+                  rel="noopener"
+                  >Las Vegas blackjack survey</a
+                >
+                and
+                <a
+                  href="https://www.venetianlasvegas.com/resort/casino/table-games/how-to-play-blackjack.html"
+                  target="_blank"
+                  rel="noopener"
+                  >Venetian dealing rules</a
+                >.
+              </p>
+              <p class="rules" style="margin-top: 10px">
+                Grading uses the
+                <a
+                  href="https://www.blackjackapprenticeship.com/wp-content/uploads/2024/09/H17-Basic-Strategy.pdf"
+                  target="_blank"
+                  rel="noopener"
+                  >BJA H17 chart</a
+                >
+                with
+                <a
+                  href="https://www.blackjackapprenticeship.com/why-the-differences-in-basic-strategy/"
+                  target="_blank"
+                  rel="noopener"
+                  >S17 adjustments</a
+                >,
+                <a
+                  href="https://wizardofodds.com/games/blackjack/surrender/"
+                  target="_blank"
+                  rel="noopener"
+                  >surrender adjustments</a
+                >
+                and legal-action fallbacks. Multi-deck total-dependent guidance is used for all shoe
+                sizes; unusual rules may have additional exceptions. No count-based deviations.
+              </p>
+            </details>
+          </section>
+        </aside>
+      </div>
+      <p class="footnote">
+        Practice tool only. Virtual P&amp;L is not a prediction of results with real money. Basic
+        strategy does not guarantee profit. Browser storage can be cleared; keep a backup if progress
+        matters.
+      </p>
+    </main>
+    <!-- Classic scripts load in dependency order and support local file access. -->
+    <script src="js/state.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/cards.js"></script>
+    <script src="js/rules.js"></script>
+    <script src="js/edge.js"></script>
+    <script src="js/shoe.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/timing.js"></script>
+    <script src="js/strategy.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/animations.js"></script>
+    <script src="js/table.js"></script>
+    <script src="js/review.js"></script>
+    <script src="js/history.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>
