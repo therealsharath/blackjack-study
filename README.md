@@ -74,6 +74,49 @@ Use **Reset all statistics** in Session settings to clear all saved simulator pr
 
 Serve `index.html`, `styles.css`, and the `js/` directory from a static web server such as Nginx, Apache, or Caddy. The simulator opens at the root URL by default. For public deployments, configure HTTPS.
 
+### Docker
+
+On macOS, you can use Colima with the Docker CLI. Install and start it with `brew install colima docker docker-buildx` and `colima start`. Follow Homebrew's Buildx setup instructions if needed.
+
+Build and run the image locally with Docker:
+
+```sh
+docker build --pull -t blackjack-study .
+docker run --rm -p 8080:8080 blackjack-study
+```
+
+Open http://localhost:8080/.
+
+### Deploy on a server
+
+GitHub Actions builds and smoke-tests the image for pull requests targeting `main` and pushes to `main`. Successful main-branch builds publish Linux images for both AMD64 and ARM64 to GitHub Container Registry (GHCR), tagged `latest`, `main`, and `sha-<full-commit-sha>`.
+
+After the first successful main-branch workflow, run the following on your Docker-equipped server:
+
+```sh
+docker pull ghcr.io/therealsharath/blackjack-study:latest
+docker run -d --name blackjack-study --restart unless-stopped \
+  -p 8080:8080 ghcr.io/therealsharath/blackjack-study:latest
+```
+
+The application will be available on the server's port 8080. The container runs Nginx as an unprivileged user and includes a health check. No database or persistent volume is needed because progress is saved in the user's browser.
+
+If the GHCR package is private, authenticate on the server first using `docker login ghcr.io` with your GitHub username and a personal access token (classic) with `read:packages` access. Public GHCR images can be pulled anonymously.
+
+To serve the app behind an HTTPS reverse proxy on the same server, use `-p 127.0.0.1:8080:8080` in the run command and configure the proxy to forward requests to `http://127.0.0.1:8080`.
+
+To update the running container after a new main-branch build, pull the new image, then recreate the container:
+
+```sh
+docker pull ghcr.io/therealsharath/blackjack-study:latest
+docker stop blackjack-study
+docker rm blackjack-study
+docker run -d --name blackjack-study --restart unless-stopped \
+  -p 8080:8080 ghcr.io/therealsharath/blackjack-study:latest
+```
+
+Use the same port mapping as your original deployment. To deploy a particular commit or roll back, substitute its `sha-<full-commit-sha>` tag for `latest`.
+
 ## Planned roadmap
 
 - [ ] Cross-device progress synchronization using a backend and database.
