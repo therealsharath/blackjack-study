@@ -4,6 +4,22 @@ A lightweight, offline blackjack simulator for practicing basic strategy, Hi-Lo 
 
 ## Getting started
 
+### Run the published Docker image
+
+With Docker running (or Colima on macOS), pull and run the latest image from GitHub Container Registry (GHCR). If the package is private, see [registry authentication](#deploy-on-a-server) first.
+
+```sh
+docker pull ghcr.io/therealsharath/blackjack-study:latest
+docker run -d --name blackjack-study --restart unless-stopped \
+  -p 8080:8080 ghcr.io/therealsharath/blackjack-study:latest
+```
+
+Open http://localhost:8080/ on your computer, or `http://<server-ip>:8080/` when running on a remote server.
+
+Check the container's status with `docker ps` and view its logs with `docker logs blackjack-study`. See [Self-hosting](#self-hosting) for HTTPS, updates, and rollback instructions.
+
+### Run from source
+
 Open [index.html](index.html) in a modern browser. Keep the HTML file, `styles.css`, and the `js/` directory together.
 
 No installation, package manager, framework, build process, or internet connection is required. External reference links require internet access.
@@ -91,17 +107,9 @@ Open http://localhost:8080/.
 
 GitHub Actions builds and smoke-tests the image for pull requests targeting `main` and pushes to `main`. Successful main-branch builds publish Linux images for both AMD64 and ARM64 to GitHub Container Registry (GHCR), tagged `latest`, `main`, and `sha-<full-commit-sha>`.
 
-After the first successful main-branch workflow, run the following on your Docker-equipped server:
-
-```sh
-docker pull ghcr.io/therealsharath/blackjack-study:latest
-docker run -d --name blackjack-study --restart unless-stopped \
-  -p 8080:8080 ghcr.io/therealsharath/blackjack-study:latest
-```
-
-The application will be available on the server's port 8080. The container runs Nginx as an unprivileged user and includes a health check. No database or persistent volume is needed because progress is saved in the user's browser.
-
 If the GHCR package is private, authenticate on the server first using `docker login ghcr.io` with your GitHub username and a personal access token (classic) with `read:packages` access. Public GHCR images can be pulled anonymously.
+
+After the first successful main-branch workflow, follow the [pull and run instructions](#run-the-published-docker-image) on your Docker-equipped server. The container runs Nginx as an unprivileged user and includes a health check. No database or persistent volume is needed because progress is saved in the user's browser.
 
 To serve the app behind an HTTPS reverse proxy on the same server, use `-p 127.0.0.1:8080:8080` in the run command and configure the proxy to forward requests to `http://127.0.0.1:8080`.
 
